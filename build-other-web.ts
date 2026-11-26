@@ -1,0 +1,66 @@
+#!/usr/bin/env bun
+/**
+ * Export the embedding example as a handover (private/other-web/dist/ + zip) in one command:
+ * `bun build-other-web.ts`
+ *
+ * Steps: rebuild the engine wasm, sync the two dictionaries (with their licence files) the
+ * example fetches, vite-build the example, smoke the built page, zip the result.
+ *
+ * The trap this exists for: dist/ is only as fresh as its inputs — a stale src/wasm/chimera.wasm
+ * or a drifted public/data dictionary would ship silently. So the script rebuilds and re-syncs
+ * both before the build, and the smoke runs against the built page, not the dev server.
+ */
+import { $ } from "bun";
+
+const root = import.meta.dir;
+const ex = `${root}/private/other-web`;
+const fail = (m: string): never => {
+  console.error(`build-other-web: ${m}`);
+  process.exit(1);
+};
+
+// an old preview or dev server of the example would let the smoke pass against stale files
+await $`pkill -f "vite preview --config private/other-web"`.quiet().nothrow();
+await $`pkill -f "vite --config private/other-web"`.quiet().nothrow();
+
+console.log("1/5 engine wasm");
+await $`bun run wasm`.cwd(root).quiet();
+
+console.log("2/5 dictionaries the example fetches (with their licence files)");
+await $`mkdir -p ${ex}/public/data`.quiet();
+for (const f of ["cmudict.txt.gz", "CMUDICT-LICENSE.txt", "japanese.txt.gz", "JMDICT-LICENSE.txt"]) {
+  if (!(await Bun.file(`${root}/public/data/${f}`).exists())) fail(`public/data/${f} is missing (run tools/build-*.ts)`);
+  await $`cp ${root}/public/data/${f} ${ex}/public/data/`.quiet();
+}
+
+console.log("3/5 vite build");
+await $`bunx vite build --config private/other-web/vite.config.ts`.cwd(root).quiet();
+
+console.log("4/5 smoke the built page (not the dev server)");
+const preview = Bun.spawn(["bunx", "vite", "preview", "--config", "private/other-web/vite.config.ts"], {
+  cwd: root,
+  stdout: "pipe",
+  stderr: "pipe",
+});
+let up = false;
+for (let i = 0; i < 60 && !up; i++) {
+  await Bun.sleep(200);
+  up = await fetch("http://127.0.0.1:5321/", { signal: AbortSignal.timeout(400) })
+    .then((r) => r.ok)
+    .catch(() => false);
+}
+if (!up) {
+  preview.kill();
+  fail("the preview server did not come up on 127.0.0.1:5321");
+}
+const smoke = Bun.spawnSync(["bun", `${ex}/smoke.ts`], { cwd: root, stdout: "inherit", stderr: "inherit" });
+preview.kill();
+if (smoke.exitCode !== 0) fail("the smoke test failed against the build (see the output above)");
+
+console.log("5/5 zip the dist");
+await $`rm -f ${ex}/chimera-embed.zip && cd ${ex} && zip -rq chimera-embed.zip dist`.quiet().nothrow();
+
+console.log((await $`du -sh ${ex}/dist`.quiet()).stdout.toString().trim());
+const zip = Bun.file(`${ex}/chimera-embed.zip`);
+if (await zip.exists()) console.log(`zip: ${(zip.size / 1e6).toFixed(1)} MB (private/other-web/chimera-embed.zip)`);
+console.log("done: hand over private/other-web/dist/ — licence files inside are part of the deal");
