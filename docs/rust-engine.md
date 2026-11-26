@@ -185,7 +185,9 @@ consumption or sums (noise sources, gestures). It retunes nothing. The checks:
   - `telemetry` / `creature_telemetry`.
 - The voices directly: `HumanVoice`, `CreatureVoice`.
 - The planners: `plan_phrases`, `plan_song`, `plan_note_on/off`, `lyrics_to_syllables`, and
-  `EnglishG2P` with a dictionary given as `&str`.
+  `EnglishG2P` with a dictionary given as `&str`; `japanese_speech::phrases` (kana text, the
+  singing front end's readings on a mora timeline) is the entry the wasm API and the CLI use for
+  spoken text.
 
 JDAW's eventual module trait (note-on/off with lyrics and expression read from the notes) is an
 adapter over these, written when JDAW's module interface exists. Designing it now would be

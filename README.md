@@ -29,8 +29,9 @@ for tests and the `chimera` CLI.
 
 - **Play**: drag the tongue, lips and jaw in a live cutaway of the head; vowel pad, encoders,
   computer keyboard and Web MIDI.
-- **Speak**: English text (CMUdict with a letter-to-sound fallback), Turkish text (EN/TR) or
-  IPA, turned into gestures and prosody, with the gestural score and a consonant chart on screen.
+- **Speak**: English text (CMUdict with a letter-to-sound fallback), Turkish text (EN/TR), IPA, or
+  Japanese kana — read on the singing front end's readings, kanji reported as not read — turned
+  into gestures and prosody, with the gestural score and a consonant chart on screen.
   In IPA mode a notice under the box lists the symbols and marks the voice doesn't say
   (`chimera render speech` prints the same as warnings).
 - **Sing**: type words and the **Sing** button sings them to a tune picked by its mood, each line

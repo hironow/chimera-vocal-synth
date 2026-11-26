@@ -133,7 +133,10 @@ branching (nasal tract, sinuses, piriform fossae, two bronchi, vocal sacs, OEC).
   closures are robust; fricatives specify exact gap.
 * Text: CMUdict (lazy-loaded, compact) + rule fallback → ARPAbet → IPA; stress;
   syllabification; Klatt-style durations; intonation (declination, H* on stressed
-  syllables, final fall / question rise). Singing: notes+lyrics → syllable alignment.
+  syllables, final fall / question rise). Japanese kana speech goes through
+  `phonetics::japanese_speech`: the singing front end's readings laid out on a 0.13 s mora
+  timeline (kanji in kana text is skipped and reported by the page). Singing: notes+lyrics →
+  syllable alignment (kana lyrics through the `Japanese` front end, `docs/language-front-ends.md`).
 * IPA sound marks ([#32](https://github.com/jamesondh/chimera-vocal-synth/issues/32) step 1):
   `tokenize_ipa` keeps four marks as flags on the segment, so sounds that differ only by one
   (Hindi पल/फल, French paix/pain, Russian брат/брать) stay different, and the planner turns each

@@ -1,7 +1,7 @@
 //! Japanese kana speech through the voice: no pops, clicks or control-rate buzz on the sounds
 //! English never produced (ɸ ç ts ʔ, a doubled stop, a palatal glide). The measures and thresholds
 //! are those of `consonant_artifacts.rs`, copied here so that file stays as it is.
-use chimera::analysis::pitch::{YinOpts, yin_pitch};
+
 use chimera::anatomy::human::{BODY_FEMALE, BODY_MALE, HumanBody};
 use chimera::phonetics::Plan;
 use chimera::phonetics::english::EnglishG2P;

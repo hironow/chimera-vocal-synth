@@ -2,7 +2,6 @@
 //! words (docs/designs/japanese-kana.md). The readings are the singing front end's
 //! (`phonetics::japanese`), so the tests here assert what that front end's docs promise, laid out
 //! on the mora timeline. Kana used to be dropped by the English word splitter, so nothing sounded.
-use chimera::anatomy::human::BodyMix;
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::japanese_speech::{GESTURE_CAP_MORAE, MORA, contains_kana, phrases};
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, plan_phrases};

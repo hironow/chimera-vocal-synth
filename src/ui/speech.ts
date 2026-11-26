@@ -12,6 +12,7 @@ import { engine } from "../audio/AudioEngine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { ipaPhraseTexts } from "./skipped.ts";
 import { wordSpans, type WordSpan } from "./words.ts";
+import { kanjiRuns } from "./kanji.ts";
 
 export const g2p = new EnglishG2P();
 /** the Mandarin front end's lexicon, loaded when lyrics first have Han characters */
@@ -58,7 +59,12 @@ export interface SpokenPlan {
 let current: SpokenPlan | null = null;
 /** the plan a stop cut short: its words are no longer being said */
 let cutId = -1;
+/** kanji in the text last spoken, which the reader skipped (kept here, so a remounted panel shows it) */
+let unread: string[] = [];
 const listeners = new Set<(p: SpokenPlan | null) => void>();
+const notify = () => {
+  for (const l of listeners) l(current);
+};
 engine.onPlanned((m) => {
   if (current && m.id === current.id) {
     current = { ...current, offset: m.t0 };
@@ -73,6 +79,17 @@ export function onPlan(l: (p: SpokenPlan | null) => void): () => void {
 
 export function currentPlan(): SpokenPlan | null {
   return current;
+}
+
+/** Kanji the last Speak skipped (none for IPA, or after a consonant pad). */
+export function unreadKanji(): string[] {
+  return unread;
+}
+
+/** A pad on the consonant chart replaces the transcription: what wasn't read no longer applies. */
+export function clearUnreadKanji(): void {
+  unread = [];
+  notify();
 }
 
 export function ipaToPhrases(text: string): Phrase[] {
@@ -91,9 +108,11 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
   return current;
 }
 
-/** Say text: IPA, or words read as `lang` (English unless said). */
+/** Say text: IPA, or words read as `lang` (English unless said; kana reads as Japanese whichever
+ *  lang is chosen — the engine checks the script first). */
 export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
+  unread = o.ipa ? [] : kanjiRuns(text);
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
   else if (o.lang === "tr") phrases = turkishPhrases(text);
@@ -105,7 +124,12 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; bo
     }
     phrases = g2p.toPhrases(text);
   }
-  if (!phrases.length) return null;
+  if (!phrases.length) {
+    // nothing readable (kanji alone): the last transcription is not this text's
+    current = null;
+    notify();
+    return null;
+  }
   return speakPhrases(phrases, o);
 }
 

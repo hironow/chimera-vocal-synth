@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
 import { useSing } from "../singing.ts";
-import { speakText, speakPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, useSpeech } from "../speech.ts";
+import { speakText, speakPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, useSpeech, unreadKanji, clearUnreadKanji } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa, type Lang } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
@@ -18,9 +18,17 @@ import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 
 const EXAMPLES: Record<Lang, string[]> = {
-  en: ["Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "The quick brown fox jumps over the lazy dog."],
+  en: ["Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "The quick brown fox jumps over the lazy dog.", "こんにちは。わたしの こえが きこえますか？"],
   tr: ["Merhaba, nasılsın?", "Bugün hava çok güzel.", "Türkçe konuşabiliyor musun?", "Şu köşe yaz köşesi, şu köşe kış köşesi."],
 };
+
+/** The transcription line: what wasn't read first (the line is cut at its end), then the IPA. */
+function transcriptionLine(unread: string[], trans: string): string {
+  const notRead = unread.length ? `Not read: ${unread.join(" ")} (kanji: type it in kana)` : "";
+  const ipa = trans ? `/${trans}/` : "";
+  if (notRead && ipa) return `${notRead} · ${ipa}`;
+  return notRead || ipa;
+}
 
 // IPA pulmonic consonant chart (rows = manner, columns = place); empty cells are null
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -170,9 +178,17 @@ export function SpeakRight() {
   const setRate = (v: number) => edit({ rate: v });
   const [busy, setBusy] = useState(false);
   const [trans, setTrans] = useState(currentPlan()?.transcription ?? "");
+  const [unread, setUnread] = useState(unreadKanji());
   const [vowel, setVowel] = useState("ɑ");
   const speaking = useSpeaking();
-  useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
+  useEffect(
+    () =>
+      onPlan((p) => {
+        setTrans(p?.transcription ?? "");
+        setUnread(unreadKanji());
+      }),
+    [],
+  );
   // in the browser each visit starts afresh, on the first example of the words' language (the
   // plugin's box is the project's, so it stays)
   useEffect(() => {
@@ -199,6 +215,7 @@ export function SpeakRight() {
     if (inPlugin) return engine.pluginSayIpa(`ˈ${vowel}${c}${vowel}`);
     await start();
     if (!useStore.getState().started) return;
+    clearUnreadKanji();
     speakPhrases([{ segments: tokenizeIpa(`ˈ${vowel}${c}${vowel}`), intonation: "flat" }], { body, rate, f0 });
   };
 
@@ -247,13 +264,19 @@ export function SpeakRight() {
               spellCheck={!ipa}
               lang={ipa ? undefined : lang}
               aria-label={ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              placeholder={
+                ipa
+                  ? "Type IPA, for example ˈhɛloʊ"
+                  : inPlugin
+                    ? "One line per note"
+                    : "Type something for the voice to say (kana reads as Japanese; kanji isn't read — type わ and え for the particles)"
+              }
             />
           </div>
           <div className="say-row">
             <div className="say-read">
               <p className="transcription" aria-live="polite">
-                {trans ? `/${trans}/` : ""}
+                {transcriptionLine(unread, trans)}
               </p>
               <div className="say-skipped" aria-live="polite">
                 {skipped.map((l) => (

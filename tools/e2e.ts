@@ -119,6 +119,33 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   const again = await sayBox.inputValue();
   logs.push(`[${tag}] example picked: ${JSON.stringify(picked)}, picked again: "${again}"`);
   if (picked.box !== SHELLS || picked.menu !== "" || picked.ipa !== "false" || again !== SHELLS) errors.push(`[${tag}] the Examples menu didn't put the phrase in as text and reset (${JSON.stringify(picked)}, again "${again}")`);
+  // Japanese: the kana example is read and spoken through to silence (about 3 s, inside the
+  // window below); kanji alone says what wasn't read and leaves no old transcription
+  const KANA = "こんにちは。わたしの こえが きこえますか？";
+  await examples.selectOption({ label: KANA });
+  await page.getByRole("button", { name: /^Speak$/ }).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${outDir}/${tag}-3b-speak-kana.png`, fullPage: true });
+  const kanaTrans = await page.locator(".transcription").textContent();
+  logs.push(`[${tag}] kana transcription: ${kanaTrans}`);
+  if (!kanaTrans?.includes("kon\u0272it\u0255iwa")) errors.push(`[${tag}] the kana example wasn't read: ${kanaTrans}`);
+  const kanaRms: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(250);
+    kanaRms.push(
+      await page.evaluate(() => {
+        // @ts-expect-error debug handle
+        return window.__chimeraEngine?.latest?.t?.outRms ?? -1;
+      }),
+    );
+  }
+  if (!(Math.max(...kanaRms.slice(-3)) < 1e-3)) errors.push(`[${tag}] voice still sounding after the kana phrase: ${kanaRms.slice(-3).join(",")}`);
+  await sayBox.fill("日本");
+  await page.getByRole("button", { name: /^Speak$/ }).click();
+  await page.waitForTimeout(500);
+  const kanjiTrans = await page.locator(".transcription").textContent();
+  logs.push(`[${tag}] kanji-only transcription: ${kanjiTrans}`);
+  if (kanjiTrans !== "Not read: 日本 (kanji: type it in kana)") errors.push(`[${tag}] kanji-only input shows: ${kanjiTrans}`);
   await page.locator("button.ipa", { hasText: "ʃ" }).first().click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${outDir}/${tag}-4-pad.png` });
