@@ -144,8 +144,15 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   await page.getByRole("button", { name: /^Speak$/ }).click();
   await page.waitForTimeout(500);
   const kanjiTrans = await page.locator(".transcription").textContent();
-  logs.push(`[${tag}] kanji-only transcription: ${kanjiTrans}`);
-  if (kanjiTrans !== "Not read: 日本 (kanji: type it in kana)") errors.push(`[${tag}] kanji-only input shows: ${kanjiTrans}`);
+  logs.push(`[${tag}] kanji transcription: ${kanjiTrans}`);
+  if (!kanjiTrans?.includes("ɲiho")) errors.push(`[${tag}] kanji input wasn't read through the dictionary: ${kanjiTrans}`);
+  // a kanji the dictionary can't read is what the notice is for
+  await sayBox.fill("玲");
+  await page.getByRole("button", { name: /^Speak$/ }).click();
+  await page.waitForTimeout(500);
+  const unreadTrans = await page.locator(".transcription").textContent();
+  logs.push(`[${tag}] unread-kanji transcription: ${unreadTrans}`);
+  if (unreadTrans !== "Not read: 玲 (kanji: type it in kana)") errors.push(`[${tag}] unread kanji shows: ${unreadTrans}`);
   await page.locator("button.ipa", { hasText: "ʃ" }).first().click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${outDir}/${tag}-4-pad.png` });

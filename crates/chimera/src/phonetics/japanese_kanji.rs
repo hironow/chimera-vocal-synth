@@ -43,6 +43,63 @@ impl JapaneseDict {
     pub fn is_loaded(&self) -> bool {
         !self.words.is_empty()
     }
+
+    /// Greedy longest match at each position: a key contributes its reading, kana and marks pass
+    /// through where no key reaches, and an unreadable kanji is dropped. Shared by the lyrics
+    /// front end ([`JapaneseKanji`]) and the speech reader ([`super::japanese_speech`]), so both
+    /// read a word the same way.
+    fn walk(&self, word: &str) -> (String, Vec<String>) {
+        let cs: Vec<char> = word.chars().collect();
+        let mut out = String::new();
+        let mut unread: Vec<String> = Vec::new();
+        let mut run = String::new();
+        let mut i = 0;
+        while i < cs.len() {
+            let mut matched = None;
+            for len in (1..=self.longest.min(cs.len() - i)).rev() {
+                let key: String = cs[i..i + len].iter().collect();
+                if let Some(r) = self.words.get(&key) {
+                    matched = Some(r.clone());
+                    i += len;
+                    break;
+                }
+            }
+            match matched {
+                Some(r) => {
+                    if !run.is_empty() {
+                        unread.push(std::mem::take(&mut run));
+                    }
+                    out.push_str(&r);
+                }
+                None => {
+                    if is_kana(cs[i]) || is_mark(cs[i]) {
+                        if !run.is_empty() {
+                            unread.push(std::mem::take(&mut run));
+                        }
+                        out.push(cs[i]);
+                    } else {
+                        run.push(cs[i]);
+                    }
+                    i += 1;
+                }
+            }
+        }
+        if !run.is_empty() {
+            unread.push(run);
+        }
+        (out, unread)
+    }
+
+    /// The word's kana reading (an unread kanji is dropped; see [`Self::walk`]).
+    pub fn reading(&self, word: &str) -> String {
+        self.walk(word).0
+    }
+
+    /// The kanji runs in `word` that [`reading`](Self::reading) has no reading for, in order —
+    /// what the page reports as not read.
+    pub fn unread(&self, word: &str) -> Vec<String> {
+        self.walk(word).1
+    }
 }
 
 /// The Japanese front end with kanji: kana words as [`super::japanese`] reads them, kanji through
@@ -57,30 +114,7 @@ impl JapaneseKanji<'_> {
     /// no key reaches, and an unreadable kanji skipped as Mandarin skips an unknown character —
     /// the kana around it still sings (さ私く is sa-ku, with 私 for the furigana or the dictionary).
     fn reading(&self, word: &str) -> String {
-        let cs: Vec<char> = word.chars().collect();
-        let mut out = String::new();
-        let mut i = 0;
-        while i < cs.len() {
-            let mut matched = None;
-            for len in (1..=self.dict.longest.min(cs.len() - i)).rev() {
-                let key: String = cs[i..i + len].iter().collect();
-                if let Some(r) = self.dict.words.get(&key) {
-                    matched = Some(r.clone());
-                    i += len;
-                    break;
-                }
-            }
-            match matched {
-                Some(r) => out.push_str(&r),
-                None => {
-                    if is_kana(cs[i]) || is_mark(cs[i]) {
-                        out.push(cs[i]);
-                    }
-                    i += 1;
-                }
-            }
-        }
-        out
+        self.dict.reading(word)
     }
     /// Whether the dictionary reads every kanji in the word (kana is free): a Han-led word with
     /// kana in it is Japanese only then, else its Han prefix belongs to the next front end's script

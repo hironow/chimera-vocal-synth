@@ -10,8 +10,8 @@
 import { create } from "zustand";
 import { engine } from "../audio/AudioEngine.ts";
 import { inPlugin, setParam } from "../audio/pluginBridge.ts";
-import { g2p, zh } from "./speech.ts";
-import { hasHan, JapaneseDict, lyricsToSyllables, type HanLang, type Lang, type Syllable } from "../wasm/engine.ts";
+import { g2p, jp, zh } from "./speech.ts";
+import { hasHan, lyricsToSyllables, type HanLang, type Lang, type Syllable } from "../wasm/engine.ts";
 import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import type { Gesture } from "../wasm/types.ts";
@@ -34,9 +34,6 @@ export const roll: { notes: RollNote[] } = { notes: [] };
 export const DEFAULT_LYRICS = "Hello there, I am a voice made of air.";
 /** the opening words in each language (choosing the other language swaps one for the other) */
 const DEFAULT_LYRICS_OF: Record<Lang, string> = { en: DEFAULT_LYRICS, tr: "Merhaba, ben havadan yapılmış bir sesim." };
-
-/** the Japanese front end's kanji dictionary, fetched when Japanese-led lyrics first need it */
-export const jp = new JapaneseDict();
 
 /** sung when the lyrics are empty */
 const AH: Syllable = { text: "ah", onset: [], nucleus: { ipa: "ɑ", stress: 1 }, coda: [], wordEnd: true, phraseEnd: false };

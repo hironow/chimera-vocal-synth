@@ -89,7 +89,10 @@ around it still sings (さ私く is sa-ku); name the reading with furigana (運�
 dictionary is needed. Which language Han characters are in is the player's ZH/JA; the default
 stays Mandarin's readings, and a word with kana in it is Japanese whatever the choice (the kana
 says so). Type Japanese lyrics in kana or furigana, as most singing editors expect. Kana need no
-choice in the EN/TR setting (`Lang` only says what Latin script is).
+choice in the EN/TR setting (`Lang` only says what Latin script is). Speak reads the same readings
+on its 0.13 s mora timeline (`phonetics/japanese_speech.rs`), the kanji through the dictionary
+too — there is no Mandarin speech to defer to, so speech reads Han as Japanese whichever `Lang` is
+chosen, and `unread_kanji` says what the dictionary couldn't.
 
 **One mora is one note**, the convention of Japanese singing, so a note is the unit the song counts
 in and a lyric sets as many notes as it has morae:

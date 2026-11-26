@@ -62,7 +62,7 @@ fn click_prominence(x: &[f32], t0: f64) -> f64 {
 }
 
 fn plan(text: &str, body: &str, f0: f64) -> Plan {
-    let inputs: Vec<PhraseInput> = japanese_speech::phrases(text, &EnglishG2P::new())
+    let inputs: Vec<PhraseInput> = japanese_speech::phrases(text, &EnglishG2P::new(), &chimera::phonetics::japanese_kanji::JapaneseDict::new())
         .into_iter()
         .map(|p| PhraseInput { segments: p.segments, intonation: Some(p.intonation), pause: Some(p.pause) })
         .collect();

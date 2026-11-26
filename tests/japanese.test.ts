@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { initEngine } from "./harness.ts";
 
 await initEngine();
-const { lyricsToSyllables, turkishPhrases, EnglishG2P, JapaneseDict, DEMO_SONGS } = await import("../src/wasm/engine.ts");
+const { lyricsToSyllables, turkishPhrases, japaneseUnread, EnglishG2P, JapaneseDict, DEMO_SONGS } = await import("../src/wasm/engine.ts");
 
 describe("kanji lyrics through the dictionary, as the player's Han setting says", () => {
   test("JA chosen: 桜 sings さくら and 思います reads whole; ZH (the default) leaves Han to Mandarin", async () => {
@@ -15,6 +15,17 @@ describe("kanji lyrics through the dictionary, as the player's Han setting says"
     expect(lyricsToSyllables("思います", "en", "ja").map((s) => s.text)).toEqual(["お", "も", "い", "ま", "す"]);
     // the default: the kanji goes to Mandarin's front end, whose lexicon is not loaded here
     expect(lyricsToSyllables("桜", "en", "zh")).toEqual([]);
+  });
+});
+
+describe("kanji speech through the dictionary, as Speak reads it", () => {
+  test("g2pPhrases reads 桜 as Japanese; japaneseUnread reports only what the dictionary can't", async () => {
+    const jp = new JapaneseDict();
+    await jp.load(`file://${import.meta.dir}/../public/data/japanese.txt.gz`);
+    const ps = new EnglishG2P().toPhrases("桜。");
+    expect(ps.flatMap((p) => p.segments.map((s) => s.ipa)).join(" ")).toBe("s a k ɯ ɾ a");
+    expect(japaneseUnread("桜と玲と瑠")).toEqual(["玲", "瑠"]);
+    expect(japaneseUnread("桜")).toEqual([]);
   });
 });
 

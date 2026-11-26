@@ -42,6 +42,14 @@ fn render_turkish_still_reads_kana_as_japanese() {
 }
 
 #[test]
+fn render_text_reads_kanji_through_the_dictionary() {
+    // the dictionary (the lyrics front end's readings) reads the kanji the way the browser does
+    let stem = tmp("kanji");
+    let stdout = chimera(&["render", "text", &stem, "桜。"]);
+    assert_eq!(stdout.lines().next(), Some("sakɯɾa"), "{stdout}");
+}
+
+#[test]
 fn render_speech_writes_a_sounding_wav_of_the_planned_length() {
     let stem = tmp("hello");
     let stdout = chimera(&["render", "speech", &stem, "ˈhɛloʊ"]);

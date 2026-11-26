@@ -100,7 +100,8 @@ export class EnglishG2P {
     this.isLoaded = true;
   }
 
-  /** Text → phrases of segments. */
+  /** Text → phrases of segments. Kana and kanji read as Japanese (the kanji through its
+   *  dictionary), the rest as English. */
   toPhrases(text: string): Phrase[] {
     return call("g2pPhrases", { text });
   }
@@ -194,6 +195,14 @@ export function lyricsToSyllables(text: string, lang: Lang = "en", han: HanLang 
  */
 export function turkishPhrases(text: string): Phrase[] {
   return call("trPhrases", { text });
+}
+
+/**
+ * The kanji runs in `text` the dictionary has no reading for, in order — what the page reports as
+ * not read. Load the dictionary first (the same one the lyrics use), or everything kanji is here.
+ */
+export function japaneseUnread(text: string): string[] {
+  return call("g2pUnread", { text });
 }
 
 // ------------------------------------------------------------------ planning

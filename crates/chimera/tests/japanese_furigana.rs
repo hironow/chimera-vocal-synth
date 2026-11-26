@@ -12,7 +12,11 @@ fn g() -> EnglishG2P {
     EnglishG2P::new()
 }
 fn reads(t: &str, want: &str) {
-    let got: Vec<String> = japanese_speech::phrases(t, &g()).into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
+    let got: Vec<String> = japanese_speech::phrases(t, &g(), &JapaneseDict::new())
+        .into_iter()
+        .flat_map(|p| p.segments)
+        .map(|s| s.ipa)
+        .collect();
     assert_eq!(got.join(" "), want, "{t:?}");
 }
 
@@ -49,7 +53,7 @@ fn speech_reads_the_annotation() {
     reads("走《はし》る", "h a ɕ i ɾ ɯ");
     reads("明日《あす》を", "a s ɯ o");
     // every segment has an explicit duration (the mora timeline)
-    for p in japanese_speech::phrases("運命《さだめ》だ、世界《せかい》", &g()) {
+    for p in japanese_speech::phrases("運命《さだめ》だ、世界《せかい》", &g(), &JapaneseDict::new()) {
         for s in &p.segments {
             assert!(s.dur.is_some() && s.dur.unwrap() > 0.0, "{s:?}");
         }

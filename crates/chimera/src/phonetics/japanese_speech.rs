@@ -6,13 +6,16 @@
 //! Speech keeps its own form of what a note carries: a っ doubles the consonant after it (a
 //! geminate, as spoken) or is a glottal stop where nothing can be held; a hold (ー 〜) lengthens
 //! the vowel before it rather than taking a melisma note; and a long vowel (とう, おう) is the
-//! vowel again, not one held note. Kanji is not read here: text with kana is read as Japanese, and
-//! the kanji in it are what the page reports as not read (kanji alone goes to the English reader,
-//! which drops it).
+//! vowel again, not one held note. Kanji reads through the singing front end's dictionary
+//! ([`JapaneseDict`], the same whole-word readings), whichever Latin language is chosen — there is
+//! no Mandarin speech to defer to — and what it can't read is what the page reports as not read
+//! ([`unread_kanji`]).
 
 use super::english::{EnglishG2P, Phrase, js_is_space, phrase_break};
 use super::inventory::phoneme;
 use super::japanese::{Mora, can_geminate, consonant, is_kana, is_mark, nasal_before, resolve_furigana, word_morae};
+use super::japanese_kanji::JapaneseDict;
+use super::mandarin::is_han;
 use super::{Segment, syllables::Lang};
 use super::turkish;
 use crate::anatomy::human::BodyMix;
@@ -36,24 +39,45 @@ pub fn contains_kana(text: &str) -> bool {
     text.chars().any(is_kana)
 }
 
-/// Text → phrases of segments, read as English unless there is kana in it.
-pub fn phrases(text: &str, en: &EnglishG2P) -> Vec<Phrase> {
-    phrases_in(text, en, Lang::default())
+/// Text → phrases of segments, read as English unless there is kana or kanji in it.
+pub fn phrases(text: &str, en: &EnglishG2P, jp: &JapaneseDict) -> Vec<Phrase> {
+    phrases_in(text, en, Lang::default(), jp)
 }
 
 /// Text → phrases of segments, Latin script read as `lang` (the explicit argument for a second
-/// Latin-script language). Kana reads as Japanese whichever `lang` is: the script is unambiguous.
-pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang) -> Vec<Phrase> {
+/// Latin-script language). Kana and kanji read as Japanese whichever `lang` is: kana is
+/// unambiguous, and there is no Mandarin speech for kanji to defer to — the dictionary reads it,
+/// and [`unread_kanji`] says what it couldn't.
+pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang, jp: &JapaneseDict) -> Vec<Phrase> {
     // furigana pairs (漢字《かんじ》) become their readings before the script check, so 運命《さだめ》
     // reads as Japanese
     let text = &resolve_furigana(text);
-    if contains_kana(text) {
-        return kana_phrases(text, en);
+    if contains_kana(text) || text.chars().any(is_han) {
+        return kana_phrases(text, en, jp);
     }
     match lang {
         Lang::En => en.to_phrases(text),
         Lang::Tr => turkish::to_phrases(text),
     }
+}
+
+/// The kanji runs in `text` the dictionary has no reading for, in order — furigana pairs resolved
+/// first (a paired kanji is read by its kana), the same walk the reader does. What the page
+/// reports as not read.
+pub fn unread_kanji(text: &str, jp: &JapaneseDict) -> Vec<String> {
+    let s = normalize(&resolve_furigana(text));
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < s.len() {
+        match word_run(&s, i) {
+            Some(end) => {
+                out.extend(jp.unread(&s[i..end].iter().collect::<String>()));
+                i = end;
+            }
+            None => i += 1,
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------- characters
@@ -126,10 +150,10 @@ fn ascii_word(s: &[char], i: usize) -> Option<usize> {
     s[i..j].iter().any(|c| c.is_ascii_alphanumeric()).then_some(j)
 }
 
-/// A run of text: kana words (with their marks), ASCII words, punctuation, newlines, and breaks
-/// (spaces, brackets, kanji and anything else unread). A kana word starts where the singing front
-/// end's starts (`is_kana`, but not the half-width long-vowel mark ｰ) and continues on kana or a
-/// mark — the same words the router's `Japanese` front end would claim.
+/// A run of text: Japanese words (kana, kanji, and the two together), ASCII words, punctuation,
+/// newlines, and breaks (spaces, brackets, and anything else unread). A word starts where the
+/// lyrics router's Japanese front end starts (`is_kana` but not the half-width long-vowel mark ｰ,
+/// or a kanji) and continues on kana, a mark, or kanji — the same words it would claim.
 enum Tok {
     Kana(String),
     Ascii(String),
@@ -140,13 +164,14 @@ enum Tok {
     Break,
 }
 
-/// Kana words: maximal runs that start on a kana letter and continue on kana or a mark.
-fn kana_run(s: &[char], i: usize) -> Option<usize> {
-    if !(is_kana(s[i]) && s[i] != '\u{FF70}') {
+/// A Japanese word: the maximal run that starts on a kana letter (not ｰ) or a kanji and continues
+/// on kana, a mark, or kanji — what [`JapaneseDict::reading`] then reads.
+fn word_run(s: &[char], i: usize) -> Option<usize> {
+    if !((is_kana(s[i]) && s[i] != '\u{FF70}') || is_han(s[i])) {
         return None;
     }
     let mut j = i + 1;
-    while j < s.len() && (is_kana(s[j]) || is_mark(s[j])) {
+    while j < s.len() && (is_han(s[j]) || is_kana(s[j]) || is_mark(s[j])) {
         j += 1;
     }
     Some(j)
@@ -177,7 +202,7 @@ fn scan(s: &[char]) -> Vec<Tok> {
             }
             continue;
         }
-        if let Some(end) = kana_run(s, i) {
+        if let Some(end) = word_run(s, i) {
             out.push(Tok::Kana(s[i..end].iter().collect()));
             i = end;
             continue;
@@ -363,14 +388,15 @@ impl Spoken {
     }
 }
 
-/// Kana text → phrases of segments, each with an explicit duration. ASCII words go to the English
-/// reader; punctuation and line breaks end phrases (`phrase_break`).
-fn kana_phrases(text: &str, en: &EnglishG2P) -> Vec<Phrase> {
+/// Japanese text (kana, kanji through the dictionary) → phrases of segments, each with an explicit
+/// duration. ASCII words go to the English reader; punctuation and line breaks end phrases
+/// (`phrase_break`). An unread kanji sounds nothing ([`unread_kanji`] reports it).
+fn kana_phrases(text: &str, en: &EnglishG2P, jp: &JapaneseDict) -> Vec<Phrase> {
     let mut out = Vec::new();
     let mut phrase = Spoken::default();
     for t in scan(&normalize(text)) {
         match t {
-            Tok::Kana(word) => phrase.chunk(&word),
+            Tok::Kana(word) => phrase.chunk(&jp.reading(&word)),
             Tok::Ascii(run) => phrase.english(&run, en),
             Tok::Punct(p) => phrase.close(&p, &mut out),
             Tok::Hold => phrase.hold(),

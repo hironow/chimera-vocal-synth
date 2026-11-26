@@ -5,18 +5,20 @@
 import { create } from "zustand";
 import { inPlugin } from "../audio/pluginBridge.ts";
 import type { BodyMix } from "../wasm/types.ts";
-import { EnglishG2P, MandarinLexicon, turkishPhrases, type Lang, type Phrase } from "../wasm/engine.ts";
+import { EnglishG2P, JapaneseDict, japaneseUnread, MandarinLexicon, hasHan, turkishPhrases, type Lang, type Phrase } from "../wasm/engine.ts";
 import { tokenizeIpa } from "../wasm/engine.ts";
 import { planPhrases, type Plan, type Segment } from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { ipaPhraseTexts } from "./skipped.ts";
 import { wordSpans, type WordSpan } from "./words.ts";
-import { kanjiRuns } from "./kanji.ts";
 
 export const g2p = new EnglishG2P();
 /** the Mandarin front end's lexicon, loaded when lyrics first have Han characters */
 export const zh = new MandarinLexicon();
+/** the Japanese front end's kanji dictionary, loaded when the words first have Han characters
+ *  (speech reads them through it; there is no Mandarin speech to defer to) */
+export const jp = new JapaneseDict();
 
 interface SpeechState {
   text: string;
@@ -112,7 +114,15 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
  *  lang is chosen — the engine checks the script first). */
 export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
-  unread = o.ipa ? [] : kanjiRuns(text);
+  // the dictionary loads when the words need it; what it can't read is the notice below
+  if (!o.ipa && hasHan(text)) {
+    try {
+      await jp.load();
+    } catch {
+      // unavailable: the kanji is simply what the notice reports
+    }
+  }
+  unread = o.ipa ? [] : japaneseUnread(text);
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
   else if (o.lang === "tr") phrases = turkishPhrases(text);

@@ -213,8 +213,10 @@ pub fn text_f0(body_name: &str) -> f64 {
 /// Say `text` the way `render text` does: CMUdict G2P, the phrase planner from t0 = 50 ms, the
 /// body's speaking f0, 300 ms of tail. `chimera compare tsp` measures exactly these renders.
 pub fn say(g: &EnglishG2P, text: &str, body_name: &str) -> Result<Spoken, String> {
-    // text → phrases: kana reads as Japanese (phonetics::japanese_speech), anything else as English
-    say_phrases(&japanese_speech::phrases(text, g), body_name)
+    // text → phrases: kana and kanji read as Japanese (phonetics::japanese_speech, the kanji
+    // through its dictionary), anything else as English; the dictionary only when needed
+    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseDict::new() };
+    say_phrases(&japanese_speech::phrases(text, g, &jp), body_name)
 }
 
 /// Say phrases from any G2P the way `render text` does (see [`say`]).
@@ -288,8 +290,9 @@ pub fn turkish(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     let name = arg(a, 0, "out/turkish");
     let text = arg(a, 1, "Merhaba, nasılsın?");
     let body_name = arg(a, 2, "male");
-    // kana in Turkish text reads as Japanese (the entry checks the script first)
-    let s = say_phrases(&japanese_speech::phrases_in(text, &g2p()?, Lang::Tr), body_name)?;
+    // kana and kanji in Turkish text read as Japanese (the entry checks the script first)
+    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseDict::new() };
+    let s = say_phrases(&japanese_speech::phrases_in(text, &g2p()?, Lang::Tr, &jp), body_name)?;
     println!("{}", s.shown);
     let file = wav_name(name);
     ctx.write_wav(&file, &s.out)?;

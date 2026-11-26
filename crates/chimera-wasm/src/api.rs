@@ -132,9 +132,13 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
             st.g2p.load_dict(&arg::<String>(req, "text")?);
             Ok(json!(true))
         }
-        // text → phrases: kana reads as Japanese (phonetics::japanese_speech), anything else as
-        // English through the dictionary
-        "g2pPhrases" => to_json(&japanese_speech::phrases(&arg::<String>(req, "text")?, &st.g2p)),
+        // text → phrases: kana and kanji read as Japanese (phonetics::japanese_speech, the kanji
+        // through its dictionary), anything else as English through the dictionary
+        "g2pPhrases" => {
+            to_json(&japanese_speech::phrases(&arg::<String>(req, "text")?, &st.g2p, &st.japanese))
+        }
+        // the kanji runs the dictionary has no reading for: the page's Not-read notice
+        "g2pUnread" => to_json(&japanese_speech::unread_kanji(&arg::<String>(req, "text")?, &st.japanese)),
         "g2pWord" => to_json(&st.g2p.word(&arg::<String>(req, "word")?, arg::<Option<bool>>(req, "reduce")?.unwrap_or(true))),
         "zhLoad" => {
             st.mandarin.load(&arg::<String>(req, "text")?);
@@ -155,9 +159,11 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
             arg::<Option<HanLang>>(req, "han")?.unwrap_or_default(),
         )),
         // Turkish needs no dictionary: its spelling rules are the G2P
-        // Turkish needs no dictionary: its spelling rules are the G2P. Kana reads as Japanese
-        // whichever lang is chosen (the entry checks the script first)
-        "trPhrases" => to_json(&japanese_speech::phrases_in(&arg::<String>(req, "text")?, &st.g2p, Lang::Tr)),
+        // Turkish needs no dictionary: its spelling rules are the G2P. Kana and kanji read as
+        // Japanese whichever lang is chosen (the entry checks the script first)
+        "trPhrases" => {
+            to_json(&japanese_speech::phrases_in(&arg::<String>(req, "text")?, &st.g2p, Lang::Tr, &st.japanese))
+        }
         // ---------------------------------------------------------------- creatures
         "creaturePreview" => {
             let id: String = arg(req, "id")?;
