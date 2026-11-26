@@ -124,8 +124,8 @@ export const useSing = create<SingState>((set, get) => ({
     }
     stopDemo();
     set({ lyrics: text, syllables: lyricsToSyllables(text, get().lang, get().hanLang), cursor: 0 });
-    if (hasHan(text) && !zh.loaded) ensureDictionary();
-    if (get().hanLang === "ja" && hasHan(text) && !jp.loaded) void jp.load().catch(() => {});
+    // a dictionary the words need may not be here yet: make sure it loads, and re-read when it lands
+    if (hasHan(text)) ensureDictionary();
   },
   setLang: (lang) => {
     const s = get();
@@ -139,7 +139,8 @@ export const useSing = create<SingState>((set, get) => ({
     const s = get();
     if (hanLang === s.hanLang) return;
     stopDemo();
-    if (hanLang === "ja" && hasHan(s.lyrics) && !jp.loaded) void jp.load().catch(() => {});
+    // the Japanese dictionary may still be loading: the re-read in set ran without it
+    if (hanLang === "ja" && hasHan(s.lyrics) && !jp.loaded) void jp.load().then(reread).catch(() => {});
     set({ hanLang, syllables: lyricsToSyllables(s.lyrics, s.lang, hanLang), cursor: 0 });
   },
   setCursor: (i) => {
@@ -197,11 +198,14 @@ export function ensureDictionary(): void {
   if (!jp.loaded && useSing.getState().hanLang === "ja" && hasHan(useSing.getState().lyrics)) needs.push(jp.load());
   if (!needs.length) return;
   // a failed load leaves the rest working (letter-to-sound rules for English)
-  void Promise.allSettled(needs).then(() => {
-    const s = useSing.getState();
-    const syllables = lyricsToSyllables(s.lyrics, s.lang, s.hanLang);
-    useSing.setState({ syllables, cursor: Math.min(s.cursor, Math.max(0, syllables.length - 1)) });
-  });
+  void Promise.allSettled(needs).then(reread);
+}
+
+/** Re-read the words with whatever dictionaries are here now (the cursor stays, pulled inside). */
+function reread(): void {
+  const s = useSing.getState();
+  const syllables = lyricsToSyllables(s.lyrics, s.lang, s.hanLang);
+  useSing.setState({ syllables, cursor: Math.min(s.cursor, Math.max(0, syllables.length - 1)) });
 }
 
 // ---- live notes

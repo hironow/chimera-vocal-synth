@@ -185,21 +185,23 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   await page.locator(".right-speak").getByRole("button", { name: "English" }).click();
   // sing mode: a key sings the marked syllable and moves the cursor; legato; a demo song
   await page.getByRole("radio", { name: "Sing" }).click();
-  // kanji lyrics: JA chosen, 桜 sings さくら through the dictionary (the syllable chips show it);
-  // back to ZH the kanji waits for Mandarin's readings and the chips empty
+  // kanji lyrics: under ZH (the default) Mandarin reads the kanji per character (the chip shows
+  // the kanji); choosing Japanese reads 桜 as さくら through the dictionary (the syllable chips show it)
   const sylTexts = async () => (await page.locator(".s-lyrics .syl").allTextContents()).join(" ");
-  await page.locator(".s-lyrics").getByRole("button", { name: "Japanese" }).click();
-  await sayBox.fill("桜");
-  await page.waitForTimeout(300);
-  const jaSyls = await sylTexts();
-  logs.push(`[${tag}] kanji JA: ${jaSyls}`);
-  if (jaSyls !== "さ く ら") errors.push(`[${tag}] kanji lyrics under JA didn't read through the dictionary: "${jaSyls}"`);
-  await page.locator(".s-lyrics").getByRole("button", { name: "Chinese" }).click();
+  const lyricBox = page.locator(".s-lyrics textarea");
+  await lyricBox.fill("桜");
   await page.waitForTimeout(300);
   const zhSyls = await sylTexts();
   logs.push(`[${tag}] kanji ZH: ${zhSyls}`);
-  if (zhSyls !== "") errors.push(`[${tag}] kanji lyrics under ZH should wait for Mandarin's readings: "${zhSyls}"`);
-  await sayBox.fill("Hello there, I am a voice made of air.");
+  if (zhSyls !== "桜") errors.push(`[${tag}] kanji lyrics under ZH should read as Mandarin's characters: "${zhSyls}"`);
+  await page.locator(".s-lyrics").getByRole("button", { name: "Japanese" }).click();
+  await page.waitForTimeout(600);
+  const jaSyls = await sylTexts();
+  logs.push(`[${tag}] kanji JA: ${jaSyls}`);
+  if (jaSyls !== "さ く ら") errors.push(`[${tag}] kanji lyrics under JA didn't read through the dictionary: "${jaSyls}"`);
+  await lyricBox.fill("Hello there, I am a voice made of air.");
+  // the keys are the instrument: the lyrics box mustn't keep the focus and swallow the key
+  await lyricBox.blur();
   await page.waitForTimeout(600);
   const rms = () =>
     page.evaluate(() => {
