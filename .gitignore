@@ -11,3 +11,6 @@ public/shows/
 
 # pi session internals (delegate seeds, task outputs) — never commit
 .pi/
+
+# local output samples (audio the owner asked to keep out of git)
+private/
