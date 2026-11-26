@@ -1,0 +1,16 @@
+public/data/japanese.txt.gz is built by tools/build-japanese.ts from
+- https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261123231529/jmdict-eng-3.6.2%2B20261123231529.json.tgz
+  (scriptin's conversion of JMdict_e, release 3.6.2+20261123231529, built from JMdict of
+  2026-11-23; only entries marked common are kept, each kanji form with the first reading that
+  applies to it)
+
+The original dictionary is
+- JMdict_e, © James William Breen and the Electronic Dictionary Research and Development Group,
+  https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html
+
+and is licensed under the Creative Commons Attribution-ShareAlike Licence, Version 4.0:
+- https://www.edrdg.org/edrdg/licence.html
+- https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt
+
+This derived file is distributed under the same licence (CC BY-SA 4.0). The application code of
+this repository is licensed separately and is not affected.
