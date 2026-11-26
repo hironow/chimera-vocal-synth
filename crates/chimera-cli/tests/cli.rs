@@ -26,6 +26,22 @@ fn tmp(name: &str) -> String {
 }
 
 #[test]
+fn render_text_reads_kana_like_the_browser() {
+    // the CLI goes through the same language-neutral entry as the wasm API
+    let stem = tmp("kana");
+    let stdout = chimera(&["render", "text", &stem, "こんにちは。"]);
+    assert_eq!(stdout.lines().next(), Some("konɲitɕiwa"), "{stdout}");
+}
+
+#[test]
+fn render_turkish_still_reads_kana_as_japanese() {
+    // kana is unambiguous: it reads as Japanese whichever Latin language is chosen
+    let stem = tmp("kana-tr");
+    let stdout = chimera(&["render", "turkish", &stem, "こんにちは。"]);
+    assert_eq!(stdout.lines().next(), Some("konɲitɕiwa"), "{stdout}");
+}
+
+#[test]
 fn render_speech_writes_a_sounding_wav_of_the_planned_length() {
     let stem = tmp("hello");
     let stdout = chimera(&["render", "speech", &stem, "ˈhɛloʊ"]);

@@ -13,6 +13,7 @@ use chimera::creatures::{CREATURES, creature_by_id};
 use chimera::math::{js_max, js_min, js_round, log10};
 use chimera::phonetics::beatbox::{BEAT_PRESETS, BEAT_SOUNDS, BeatStep, beat_ready, parse_beat};
 use chimera::phonetics::english::{EnglishG2P, Phrase};
+use chimera::phonetics::japanese_speech;
 use chimera::phonetics::ipa::{skipped_ipa, tokenize_ipa};
 use chimera::phonetics::planner::{
     PhraseInput, PlanOptions, plan_phrases, plan_utterance, vowel_table,
@@ -24,7 +25,6 @@ use chimera::phonetics::sing::{
 use chimera::phonetics::songs::{DEMO_SONGS, DemoSong};
 use chimera::phonetics::mandarin::{MandarinLexicon, is_han};
 use chimera::phonetics::syllables::{Lang, lyrics_in, lyrics_to_syllables};
-use chimera::phonetics::turkish;
 use chimera::phonetics::{Intonation, Plan, Syllable};
 use chimera::voice::human_voice::{HumanVoice, SCOPE_POINTS, SourcePatch, VoiceTelemetry};
 use std::io::Read;
@@ -198,7 +198,8 @@ pub fn text_f0(body_name: &str) -> f64 {
 /// Say `text` the way `render text` does: CMUdict G2P, the phrase planner from t0 = 50 ms, the
 /// body's speaking f0, 300 ms of tail. `chimera compare tsp` measures exactly these renders.
 pub fn say(g: &EnglishG2P, text: &str, body_name: &str) -> Result<Spoken, String> {
-    say_phrases(&g.to_phrases(text), body_name)
+    // text → phrases: kana reads as Japanese (phonetics::japanese_speech), anything else as English
+    say_phrases(&japanese_speech::phrases(text, g), body_name)
 }
 
 /// Say phrases from any G2P the way `render text` does (see [`say`]).
@@ -272,7 +273,8 @@ pub fn turkish(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     let name = arg(a, 0, "out/turkish");
     let text = arg(a, 1, "Merhaba, nasılsın?");
     let body_name = arg(a, 2, "male");
-    let s = say_phrases(&turkish::to_phrases(text), body_name)?;
+    // kana in Turkish text reads as Japanese (the entry checks the script first)
+    let s = say_phrases(&japanese_speech::phrases_in(text, &g2p()?, Lang::Tr), body_name)?;
     println!("{}", s.shown);
     let file = wav_name(name);
     ctx.write_wav(&file, &s.out)?;

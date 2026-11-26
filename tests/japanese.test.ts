@@ -5,7 +5,14 @@ import { describe, expect, test } from "bun:test";
 import { initEngine } from "./harness.ts";
 
 await initEngine();
-const { lyricsToSyllables, DEMO_SONGS } = await import("../src/wasm/engine.ts");
+const { lyricsToSyllables, turkishPhrases, EnglishG2P, DEMO_SONGS } = await import("../src/wasm/engine.ts");
+
+describe("kana speech, whichever Latin language is chosen", () => {
+  test("TR selected: kana still reads as Japanese, through the Turkish entry", () => {
+    const en = new EnglishG2P();
+    expect(turkishPhrases("こんにちは")).toEqual(en.toPhrases("こんにちは"));
+  });
+});
 
 describe("Japanese lyrics in the web app", () => {
   test("kana are sung one note per mora, beside Latin and Hangul words", () => {
