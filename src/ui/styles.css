@@ -2020,6 +2020,13 @@ input[type="range"]::-moz-range-thumb {
   gap: 4px;
 }
 
+/* the lyrics screen's two language picks (Latin, Han) side by side */
+.s-lyrics-langs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .ipa-chip {
   text-transform: none;
   font-size: 12px;

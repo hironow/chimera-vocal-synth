@@ -13,8 +13,9 @@ use chimera::phonetics::planner::{self, PhraseInput, PlanOptions};
 use chimera::phonetics::sing::{self, MelismaOptions, NoteOnOptions, SongOptions, SungNote};
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::mandarin::MandarinLexicon;
+use chimera::phonetics::japanese_kanji::JapaneseDict;
 use chimera::phonetics::japanese_speech;
-use chimera::phonetics::syllables::{Lang, lyrics_in};
+use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 use chimera::phonetics::{Segment, Syllable, ipa, songs, vowel_data};
 use chimera::voice::human_airway::HumanAirway;
 use serde_json::{Value, json};
@@ -38,6 +39,8 @@ struct State {
     g2p: EnglishG2P,
     /// the Mandarin front end's lexicon (loaded once, when lyrics first need it)
     mandarin: MandarinLexicon,
+    /// the Japanese front end's kanji dictionary (loaded once, when lyrics first need it)
+    japanese: JapaneseDict,
 }
 
 thread_local! {
@@ -137,9 +140,20 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
             st.mandarin.load(&arg::<String>(req, "text")?);
             Ok(json!(true))
         }
+        "jaLoad" => {
+            st.japanese.load(&arg::<String>(req, "text")?);
+            Ok(json!(true))
+        }
         // every built-in front end: pinyin, English or Turkish (`lang`, the language of
         // Latin-script words; unset: English), Korean, Russian, and Mandarin once its lexicon is loaded
-        "lyricsToSyllables" => to_json(&lyrics_in(&arg::<String>(req, "text")?, &st.g2p, &st.mandarin, arg::<Option<Lang>>(req, "lang")?.unwrap_or_default())),
+        "lyricsToSyllables" => to_json(&lyrics_in(
+            &arg::<String>(req, "text")?,
+            &st.g2p,
+            &st.mandarin,
+            &st.japanese,
+            arg::<Option<Lang>>(req, "lang")?.unwrap_or_default(),
+            arg::<Option<HanLang>>(req, "han")?.unwrap_or_default(),
+        )),
         // Turkish needs no dictionary: its spelling rules are the G2P
         // Turkish needs no dictionary: its spelling rules are the G2P. Kana reads as Japanese
         // whichever lang is chosen (the entry checks the script first)

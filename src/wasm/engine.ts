@@ -8,7 +8,7 @@ import { call } from "./chimera.ts";
 import { CREATURE_VISUALS } from "../ui/creatureVisuals.ts";
 import type {
   ArticKey, ArticSpec, BeatPreset, BodyMix, BeatSound, BeatStep, CreatureDef, CreatureTelemetry, DemoSong, Gesture, HumanArtic, HumanBody,
-  HumanFrame, Lang, Phrase, Plan, Segment, SkippedIpa, SungNote, Syllable, VoiceSource, VowelRef,
+  HanLang, HumanFrame, Lang, Phrase, Plan, Segment, SkippedIpa, SungNote, Syllable, VoiceSource, VowelRef,
 } from "./types.ts";
 
 export type * from "./types.ts";
@@ -152,13 +152,40 @@ export class MandarinLexicon {
   }
 }
 
+/** The Japanese front end's kanji dictionary (word readings), fetched once when needed. */
+export class JapaneseDict {
+  private loading: Promise<void> | null = null;
+  private isLoaded = false;
+
+  get loaded(): boolean {
+    return this.isLoaded;
+  }
+
+  load(url = "/data/japanese.txt.gz"): Promise<void> {
+    if (this.isLoaded) return Promise.resolve();
+    if (this.loading) return this.loading;
+    this.loading = fetchGzText(url).then(
+      (text) => {
+        call("jaLoad", { text });
+        this.isLoaded = true;
+      },
+      (e) => {
+        this.loading = null;
+        throw e;
+      },
+    );
+    return this.loading;
+  }
+}
+
 /**
  * Lyrics → sung syllables through the built-in front ends: pinyin, the Latin-script language
  * (`lang`: English through the page's dictionary, see EnglishG2P, or Turkish), Korean, Russian,
- * and Mandarin once its lexicon is loaded.
+ * Japanese (kana, and kanji through its dictionary once loaded, read as the player's `han`
+ * setting says), and Mandarin once its lexicon is loaded.
  */
-export function lyricsToSyllables(text: string, lang: Lang = "en"): Syllable[] {
-  return call("lyricsToSyllables", { text, lang });
+export function lyricsToSyllables(text: string, lang: Lang = "en", han: HanLang = "zh"): Syllable[] {
+  return call("lyricsToSyllables", { text, lang, han });
 }
 
 /**

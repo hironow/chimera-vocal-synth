@@ -11,7 +11,7 @@ mod render;
 mod wav;
 
 use chimera::anatomy::human::{BODY_CHILD, BODY_FEMALE, BODY_MALE, BodyMix, HumanBody};
-use chimera::phonetics::syllables::Lang;
+use chimera::phonetics::syllables::{HanLang, Lang};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
@@ -27,8 +27,8 @@ usage: chimera <command> [args] [--float]
   render beatbox [outdir] [preset name | pattern] [male|female|child] [bpm] [bars]
   render creature [creatureId] [outdir]
   render vowels  [male|female|child] [out]
-  syllables      \"lyrics\" [en|tr]  (what the language front ends read: one JSON syllable per sung
-                 note; tr reads Latin script as Turkish)
+  syllables      \"lyrics\" [en|tr] [zh|ja]  (what the language front ends read: one JSON syllable per sung
+                 note; tr reads Latin script as Turkish; ja reads Han as Japanese)
   diagnose       [outdir]
   compare csd    [csd-dir] [outdir] [--songs a|b|all|en001a,…] [--body female] [--jobs n]
                  [--against earlier/score.json]  (score.json: distance to the singer, and the verdict)
@@ -125,7 +125,12 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 Some("tr") => Lang::Tr,
                 Some(l) => return Err(format!("no front end for {l}: en or tr")),
             };
-            render::sung_lyrics(text, lang).and_then(|s| serde_json::to_string(&s).map_err(|e| e.to_string())).map(|j| println!("{j}"))
+            let han = match args.get(3).map(String::as_str) {
+                None | Some("zh") => HanLang::default(),
+                Some("ja") => HanLang::Ja,
+                Some(h) => return Err(format!("no front end for {h}: zh or ja")),
+            };
+            render::sung_lyrics(text, lang, han).and_then(|s| serde_json::to_string(&s).map_err(|e| e.to_string())).map(|j| println!("{j}"))
         }
         ["calibrate", "vowels", ..] => calibrate::vowels(&args[2..]),
         ["calibrate", "consonants", ..] => calibrate::consonants(&args[2..]),

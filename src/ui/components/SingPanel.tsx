@@ -97,6 +97,23 @@ function LyricsLang() {
   return <LangPick value={lang} onChange={setLang} />;
 }
 
+/** The language Han characters are read in: Mandarin's readings unless Japanese is chosen (a word
+ *  with kana in it is Japanese whatever this says). */
+function HanLang() {
+  const hanLang = useSing((s) => s.hanLang);
+  const setHanLang = useSing((s) => s.setHanLang);
+  return (
+    <div className="lang-pick" role="group" aria-label="Han language">
+      <Chip on={hanLang === "zh"} onClick={() => setHanLang("zh")} title="漢字 and 汉字 read in Mandarin" aria-label="Chinese">
+        ZH
+      </Chip>
+      <Chip on={hanLang === "ja"} onClick={() => setHanLang("ja")} title="漢字 read in Japanese, through the kanji dictionary" aria-label="Japanese">
+        JA
+      </Chip>
+    </div>
+  );
+}
+
 function SongControls() {
   const source = useStore((s) => s.source);
   const setSource = useStore((s) => s.setSource);
@@ -275,7 +292,9 @@ export function SingRight() {
       <Screen watch className="s-roll" title="Pitch">
         <PianoRoll />
       </Screen>
-      <Screen className="s-lyrics" title="Lyrics" tools={inPlugin ? undefined : <LyricsLang />}>
+      <Screen className="s-lyrics" title="Lyrics" tools={inPlugin ? undefined : <div className="s-lyrics-langs"><LyricsLang />
+<HanLang />
+</div>}>
         <Lyrics />
       </Screen>
       <Screen watch className="s-spec" title="Spectrum" sub={ring ? "Ring on" : ""}>

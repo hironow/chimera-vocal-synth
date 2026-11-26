@@ -5,7 +5,18 @@ import { describe, expect, test } from "bun:test";
 import { initEngine } from "./harness.ts";
 
 await initEngine();
-const { lyricsToSyllables, turkishPhrases, EnglishG2P, DEMO_SONGS } = await import("../src/wasm/engine.ts");
+const { lyricsToSyllables, turkishPhrases, EnglishG2P, JapaneseDict, DEMO_SONGS } = await import("../src/wasm/engine.ts");
+
+describe("kanji lyrics through the dictionary, as the player's Han setting says", () => {
+  test("JA chosen: 桜 sings さくら and 思います reads whole; ZH (the default) leaves Han to Mandarin", async () => {
+    const jp = new JapaneseDict();
+    await jp.load(`file://${import.meta.dir}/../public/data/japanese.txt.gz`);
+    expect(lyricsToSyllables("桜", "en", "ja").map((s) => s.text)).toEqual(["さ", "く", "ら"]);
+    expect(lyricsToSyllables("思います", "en", "ja").map((s) => s.text)).toEqual(["お", "も", "い", "ま", "す"]);
+    // the default: the kanji goes to Mandarin's front end, whose lexicon is not loaded here
+    expect(lyricsToSyllables("桜", "en", "zh")).toEqual([]);
+  });
+});
 
 describe("kana speech, whichever Latin language is chosen", () => {
   test("TR selected: kana still reads as Japanese, through the Turkish entry", () => {

@@ -11,7 +11,7 @@ import { create } from "zustand";
 import { engine } from "../audio/AudioEngine.ts";
 import { inPlugin, setParam } from "../audio/pluginBridge.ts";
 import { g2p, zh } from "./speech.ts";
-import { hasHan, lyricsToSyllables, type Lang, type Syllable } from "../wasm/engine.ts";
+import { hasHan, JapaneseDict, lyricsToSyllables, type HanLang, type Lang, type Syllable } from "../wasm/engine.ts";
 import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import type { Gesture } from "../wasm/types.ts";
@@ -35,6 +35,9 @@ export const DEFAULT_LYRICS = "Hello there, I am a voice made of air.";
 /** the opening words in each language (choosing the other language swaps one for the other) */
 const DEFAULT_LYRICS_OF: Record<Lang, string> = { en: DEFAULT_LYRICS, tr: "Merhaba, ben havadan yapılmış bir sesim." };
 
+/** the Japanese front end's kanji dictionary, fetched when Japanese-led lyrics first need it */
+export const jp = new JapaneseDict();
+
 /** sung when the lyrics are empty */
 const AH: Syllable = { text: "ah", onset: [], nucleus: { ipa: "ɑ", stress: 1 }, coda: [], wordEnd: true, phraseEnd: false };
 
@@ -43,6 +46,9 @@ interface SingState {
   /** the language Latin-script words are read in: the lyrics here, and Speak's text (one setting
    *  for both, kept with the words; other scripts are read by their own) */
   lang: Lang;
+  /** the language Han characters are read in (Mandarin's readings unless Japanese is chosen; words
+   *  with kana in them are Japanese whatever this says) */
+  hanLang: HanLang;
   syllables: Syllable[];
   /** the syllable the next key sings */
   cursor: number;
@@ -60,6 +66,7 @@ interface SingState {
   at: number;
   setLyrics: (text: string) => void;
   setLang: (lang: Lang) => void;
+  setHanLang: (han: HanLang) => void;
   setCursor: (i: number) => void;
   setVibrato: (cents: number) => void;
   setTune: (id: string) => void;
@@ -73,8 +80,8 @@ const KEPT = "chimera-sing";
  * the last session's words and their language, tune, tempo and key (anything missing or odd: the
  * defaults). Not in the plugin: the project keeps its words, and every instance shares this storage.
  */
-function kept(): { lyrics: string; lang: Lang; tune: string; tempo: number; key: number } {
-  const d = { lyrics: DEFAULT_LYRICS, lang: "en" as Lang, tune: TUNES[0].id, tempo: 1, key: 0 };
+function kept(): { lyrics: string; lang: Lang; hanLang: HanLang; tune: string; tempo: number; key: number } {
+  const d = { lyrics: DEFAULT_LYRICS, lang: "en" as Lang, hanLang: "zh" as HanLang, tune: TUNES[0].id, tempo: 1, key: 0 };
   if (inPlugin) return d;
   try {
     const k = JSON.parse(localStorage.getItem(KEPT) ?? "null") as Record<string, unknown> | null;
@@ -82,6 +89,7 @@ function kept(): { lyrics: string; lang: Lang; tune: string; tempo: number; key:
     return {
       lyrics: typeof k.lyrics === "string" ? k.lyrics : d.lyrics,
       lang: k.lang === "tr" ? "tr" : d.lang,
+      hanLang: k.hanLang === "ja" ? "ja" : d.hanLang,
       tune: TUNES.some((t) => t.id === k.tune) ? (k.tune as string) : d.tune,
       tempo: typeof k.tempo === "number" && k.tempo >= 0.5 && k.tempo <= 1.5 ? k.tempo : d.tempo,
       key: typeof k.key === "number" && Math.abs(k.key) <= 12 ? Math.round(k.key) : d.key,
@@ -98,7 +106,8 @@ let ownWords: { lyrics: string; lang: Lang } | null = null;
 export const useSing = create<SingState>((set, get) => ({
   lyrics: atLoad.lyrics,
   lang: atLoad.lang,
-  syllables: lyricsToSyllables(atLoad.lyrics, atLoad.lang),
+  hanLang: atLoad.hanLang,
+  syllables: lyricsToSyllables(atLoad.lyrics, atLoad.lang, atLoad.hanLang),
   cursor: 0,
   vibrato: 35,
   tune: atLoad.tune,
@@ -114,8 +123,9 @@ export const useSing = create<SingState>((set, get) => ({
       return;
     }
     stopDemo();
-    set({ lyrics: text, syllables: lyricsToSyllables(text, get().lang), cursor: 0 });
+    set({ lyrics: text, syllables: lyricsToSyllables(text, get().lang, get().hanLang), cursor: 0 });
     if (hasHan(text) && !zh.loaded) ensureDictionary();
+    if (get().hanLang === "ja" && hasHan(text) && !jp.loaded) void jp.load().catch(() => {});
   },
   setLang: (lang) => {
     const s = get();
@@ -123,7 +133,14 @@ export const useSing = create<SingState>((set, get) => ({
     stopDemo();
     // the other language's opening words give way to this one's
     const lyrics = s.lyrics === DEFAULT_LYRICS_OF[s.lang] ? DEFAULT_LYRICS_OF[lang] : s.lyrics;
-    set({ lang, lyrics, syllables: lyricsToSyllables(lyrics, lang), cursor: 0 });
+    set({ lang, lyrics, syllables: lyricsToSyllables(lyrics, lang, s.hanLang), cursor: 0 });
+  },
+  setHanLang: (hanLang) => {
+    const s = get();
+    if (hanLang === s.hanLang) return;
+    stopDemo();
+    if (hanLang === "ja" && hasHan(s.lyrics) && !jp.loaded) void jp.load().catch(() => {});
+    set({ hanLang, syllables: lyricsToSyllables(s.lyrics, s.lang, hanLang), cursor: 0 });
   },
   setCursor: (i) => {
     const index = Math.max(0, Math.min(i, Math.max(0, get().syllables.length - 1)));
@@ -159,9 +176,9 @@ export const useSing = create<SingState>((set, get) => ({
 
 useSing.subscribe((s, p) => {
   if (inPlugin) return;
-  if (s.lyrics === p.lyrics && s.lang === p.lang && s.tune === p.tune && s.tempo === p.tempo && s.key === p.key) return;
+  if (s.lyrics === p.lyrics && s.lang === p.lang && s.hanLang === p.hanLang && s.tune === p.tune && s.tempo === p.tempo && s.key === p.key) return;
   try {
-    localStorage.setItem(KEPT, JSON.stringify({ lyrics: s.lyrics, lang: s.lang, tune: s.tune, tempo: s.tempo, key: s.key }));
+    localStorage.setItem(KEPT, JSON.stringify({ lyrics: s.lyrics, lang: s.lang, hanLang: s.hanLang, tune: s.tune, tempo: s.tempo, key: s.key }));
   } catch {
     // not kept: the session still works
   }
@@ -177,11 +194,12 @@ export function ensureDictionary(): void {
   const needs: Promise<void>[] = [];
   if (!g2p.loaded) needs.push(g2p.load());
   if (!zh.loaded && hasHan(useSing.getState().lyrics)) needs.push(zh.load());
+  if (!jp.loaded && useSing.getState().hanLang === "ja" && hasHan(useSing.getState().lyrics)) needs.push(jp.load());
   if (!needs.length) return;
   // a failed load leaves the rest working (letter-to-sound rules for English)
   void Promise.allSettled(needs).then(() => {
     const s = useSing.getState();
-    const syllables = lyricsToSyllables(s.lyrics, s.lang);
+    const syllables = lyricsToSyllables(s.lyrics, s.lang, s.hanLang);
     useSing.setState({ syllables, cursor: Math.min(s.cursor, Math.max(0, syllables.length - 1)) });
   });
 }
@@ -420,11 +438,12 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
       // letter-to-sound rules
     }
   if (hasHan(useSing.getState().lyrics)) await zh.load().catch(() => {});
+  if (useSing.getState().hanLang === "ja" && hasHan(useSing.getState().lyrics)) await jp.load().catch(() => {});
   if (token !== demoToken) return false;
   const st = useSing.getState();
   // read again: the dictionary may have arrived since the words were typed
-  const own = lyricsToSyllables(st.lyrics, st.lang);
-  const words = own.length ? own : lyricsToSyllables(la(tune), st.lang);
+  const own = lyricsToSyllables(st.lyrics, st.lang, st.hanLang);
+  const words = own.length ? own : lyricsToSyllables(la(tune), st.lang, st.hanLang);
   const shift = tune.octave[nearestBody(body)] * 12 + st.key;
   // a demo song's own words, unedited: a syllable to each note as written (as `chimera render song`)
   const { notes, from } =

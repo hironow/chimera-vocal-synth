@@ -7,7 +7,6 @@ use chimera::phonetics::japanese_kanji::JapaneseDict;
 use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 
-const EPS: f64 = 1e-9;
 
 fn g() -> EnglishG2P {
     EnglishG2P::new()

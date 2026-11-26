@@ -6,7 +6,6 @@ use chimera::phonetics::japanese_kanji::JapaneseDict;
 use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 
-const LEX: &str = "你\tni3\n好\thao3\n私\tsi1\n";
 
 fn g() -> EnglishG2P {
     EnglishG2P::new()

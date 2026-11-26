@@ -39,8 +39,9 @@ for tests and the `chimera` CLI.
   9:16 clip to share. The keys sing the same words a syllable at a time, legato or not, onto a
   pitch roll; consonants land before the beat. Lyrics can be English, Turkish (chosen with EN/TR:
   Latin script can't tell them apart), Korean (Hangul: one block per note, with Korean sound
-  rules), Japanese (kana, one mora per note) or Russian; each language is a front end
-  ([docs/language-front-ends.md](docs/language-front-ends.md)).
+  rules), Japanese (kana, one mora per note, and kanji through a dictionary of common readings —
+  the ZH/JA pick says what Han characters are, furigana 漢字《かんじ》 names a reading) or Russian;
+  each language is a front end ([docs/language-front-ends.md](docs/language-front-ends.md)).
 - **Beatbox**: pads and a step sequencer, every drum an articulatory gesture.
 - **Bestiary**: songbird (two-voice syrinx), seal, alligator and elephant.
 - **Duet** (`?show=<id>`): two 3D heads replay a pre-rendered song.

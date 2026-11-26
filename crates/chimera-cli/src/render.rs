@@ -13,6 +13,8 @@ use chimera::creatures::{CREATURES, creature_by_id};
 use chimera::math::{js_max, js_min, js_round, log10};
 use chimera::phonetics::beatbox::{BEAT_PRESETS, BEAT_SOUNDS, BeatStep, beat_ready, parse_beat};
 use chimera::phonetics::english::{EnglishG2P, Phrase};
+use chimera::phonetics::japanese::is_kana;
+use chimera::phonetics::japanese_kanji::JapaneseDict;
 use chimera::phonetics::japanese_speech;
 use chimera::phonetics::ipa::{skipped_ipa, tokenize_ipa};
 use chimera::phonetics::planner::{
@@ -24,7 +26,7 @@ use chimera::phonetics::sing::{
 };
 use chimera::phonetics::songs::{DEMO_SONGS, DemoSong};
 use chimera::phonetics::mandarin::{MandarinLexicon, is_han};
-use chimera::phonetics::syllables::{Lang, lyrics_in, lyrics_to_syllables};
+use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in, lyrics_to_syllables};
 use chimera::phonetics::{Intonation, Plan, Syllable};
 use chimera::voice::human_voice::{HumanVoice, SCOPE_POINTS, SourcePatch, VoiceTelemetry};
 use std::io::Read;
@@ -61,12 +63,25 @@ pub fn zh() -> Result<MandarinLexicon, String> {
     Ok(l)
 }
 
-/// Lyrics → syllables through every built-in front end, Latin script read as `lang` (the Mandarin
-/// lexicon only when needed).
-pub fn sung_lyrics(text: &str, lang: Lang) -> Result<Vec<Syllable>, String> {
+/// The Japanese front end's kanji dictionary (public/data/japanese.txt.gz, from
+/// tools/build-japanese.ts).
+pub fn japanese() -> Result<JapaneseDict, String> {
+    let path = repo_path("public/data/japanese.txt.gz");
+    let gz = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&gz[..]).read_to_string(&mut text).map_err(|e| format!("{path}: {e}"))?;
+    let mut d = JapaneseDict::new();
+    d.load(&text);
+    Ok(d)
+}
+
+/// Lyrics → syllables through every built-in front end, Latin script read as `lang` and Han
+/// characters as `han` (the dictionaries only when needed).
+pub fn sung_lyrics(text: &str, lang: Lang, han: HanLang) -> Result<Vec<Syllable>, String> {
     let g = g2p()?;
     let lex = if text.chars().any(is_han) { zh()? } else { MandarinLexicon::new() };
-    Ok(lyrics_in(text, &g, &lex, lang))
+    let jp = if text.chars().any(is_han) || text.chars().any(is_kana) { japanese()? } else { JapaneseDict::new() };
+    Ok(lyrics_in(text, &g, &lex, &jp, lang, han))
 }
 
 /// A demo song's notes, each sung on the next of its syllables. Words that read as no syllables
@@ -299,7 +314,9 @@ pub fn song(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     };
 
     for song in DEMO_SONGS {
-        let syl = lyrics_in(song.lyrics, &g, &zh_lex, Lang::En);
+        // the kanji path (our C4): a demo song's Han reads through the Japanese dictionary under
+        // the per-song HanLang pick, whatever the demo's language
+        let syl = sung_lyrics(song.lyrics, Lang::En, HanLang::default())?;
         let octave = match body_name {
             "female" => song.octave.female,
             "child" => song.octave.child,
@@ -581,7 +598,8 @@ pub fn notes(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     let vibrato = j["vibrato"].as_f64().unwrap_or(35.0);
     let raw: Vec<[f64; 2]> = serde_json::from_value(j["notes"].clone()).map_err(|e| format!("notes: {e}"))?;
     // "syllables" sing what a language front end wrote; otherwise the lyrics go through the front
-    // ends, Latin script read as "lang" ("en", the default, or "tr")
+    // ends, Latin script read as "lang" ("en", the default, or "tr") and Han characters as "han"
+    // ("zh", the default, or "ja")
     let syl: Vec<Syllable> = if j.get("syllables").is_some() {
         serde_json::from_value(j["syllables"].clone()).map_err(|e| format!("syllables: {e}"))?
     } else {
@@ -589,7 +607,11 @@ pub fn notes(ctx: &Ctx, a: &[String]) -> Result<(), String> {
             None => Lang::En,
             Some(l) => serde_json::from_value(l.clone()).map_err(|e| format!("lang: {e}"))?,
         };
-        sung_lyrics(j["lyrics"].as_str().ok_or("lyrics missing")?, lang)?
+        let han = match j.get("han") {
+            None => HanLang::default(),
+            Some(h) => serde_json::from_value(h.clone()).map_err(|e| format!("han: {e}"))?,
+        };
+        sung_lyrics(j["lyrics"].as_str().ok_or("lyrics missing")?, lang, han)?
     };
     let sounding = raw.iter().filter(|n| n[0] > 0.0).count();
     if syl.len() != sounding {

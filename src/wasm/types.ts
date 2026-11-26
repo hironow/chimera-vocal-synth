@@ -202,6 +202,8 @@ export interface Plan {
 /** The language Latin-script words are read in: their script can't tell Turkish from English, so
  *  the player chooses (Rust's `syllables::Lang`). Hangul and Cyrillic go to their own front ends. */
 export type Lang = "en" | "tr";
+/** The language Han characters are read in: Mandarin's readings (the default), or Japanese's. */
+export type HanLang = "zh" | "ja";
 
 export interface Phrase {
   segments: Segment[];
