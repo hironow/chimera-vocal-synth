@@ -12,7 +12,7 @@
 
 use super::english::{EnglishG2P, Phrase, js_is_space, phrase_break};
 use super::inventory::phoneme;
-use super::japanese::{Mora, can_geminate, consonant, is_kana, is_mark, nasal_before, word_morae};
+use super::japanese::{Mora, can_geminate, consonant, is_kana, is_mark, nasal_before, resolve_furigana, word_morae};
 use super::{Segment, syllables::Lang};
 use super::turkish;
 use crate::anatomy::human::BodyMix;
@@ -44,6 +44,9 @@ pub fn phrases(text: &str, en: &EnglishG2P) -> Vec<Phrase> {
 /// Text → phrases of segments, Latin script read as `lang` (the explicit argument for a second
 /// Latin-script language). Kana reads as Japanese whichever `lang` is: the script is unambiguous.
 pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang) -> Vec<Phrase> {
+    // furigana pairs (漢字《かんじ》) become their readings before the script check, so 運命《さだめ》
+    // reads as Japanese
+    let text = &resolve_furigana(text);
     if contains_kana(text) {
         return kana_phrases(text, en);
     }

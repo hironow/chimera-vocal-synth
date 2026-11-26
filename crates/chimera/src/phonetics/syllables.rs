@@ -14,6 +14,7 @@
 
 use crate::anatomy::human::BodyMix;
 use super::english::js_is_space;
+use super::japanese;
 use super::japanese::Japanese;
 use super::korean::Korean;
 use super::mandarin::{Mandarin, MandarinLexicon, Pinyin};
@@ -345,6 +346,8 @@ pub enum Lang {
 /// (empty: Han characters are skipped). The one list the app, the wasm engine and the CLI all read
 /// lyrics through, so a new front end can't be missing from one of them.
 pub fn lyrics_in(text: &str, g2p: &impl WordSource, zh: &MandarinLexicon, lang: Lang) -> Vec<Syllable> {
+    // furigana pairs (漢字《かんじ》) become their readings before any front end sees them
+    let text = &japanese::resolve_furigana(text);
     match lang {
         Lang::En => read_lyrics(text, &[&Pinyin, &English(g2p), &Korean, &Russian, &Japanese, &Mandarin(zh)]),
         Lang::Tr => read_lyrics(text, &[&Pinyin, &Turkish, &Korean, &Russian, &Japanese, &Mandarin(zh)]),

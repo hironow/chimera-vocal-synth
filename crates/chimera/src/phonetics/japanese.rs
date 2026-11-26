@@ -463,6 +463,53 @@ pub fn word_syllables(word: &str) -> Vec<Syllable> {
     out
 }
 
+/// Furigana annotations: 漢字《かんじ》 reads the kanji run as the kana in the brackets, as if it
+/// had been typed there — the kanji and the brackets go, so 走《はし》る is はしる and 運命《さだめ》
+/// gets the reading a dictionary can't know. A reading replaces a kanji run only, and only when it
+/// is kana: Mandarin lyrics use 《》 as title marks (《夜曲》), and those stay as typed.
+pub fn resolve_furigana(text: &str) -> String {
+    let is_reading = |s: &str| !s.is_empty() && s.chars().all(|c| is_kana(c) || is_mark(c));
+    let mut out = String::with_capacity(text.len());
+    let mut kanji_run = String::new();
+    let mut it = text.chars().peekable();
+    while let Some(c) = it.next() {
+        if super::mandarin::is_han(c) {
+            kanji_run.push(c);
+            continue;
+        }
+        if c == '《' {
+            let mut reading = String::new();
+            let mut closed = false;
+            for r in it.by_ref() {
+                if r == '》' {
+                    closed = true;
+                    break;
+                }
+                reading.push(r);
+            }
+            if closed && is_reading(&reading) && !kanji_run.is_empty() {
+                out.push_str(&reading); // the kanji run is sung as its reading
+            } else {
+                // not a furigana pair (no kanji, an empty or non-kana reading, or an unclosed
+                // bracket): everything stays as typed
+                out.push_str(&kanji_run);
+                out.push('《');
+                out.push_str(&reading);
+                if closed {
+                    out.push('》');
+                }
+            }
+            kanji_run.clear();
+            continue;
+        }
+        out.push_str(&kanji_run);
+        kanji_run.clear();
+        out.push(c);
+    }
+    out.push_str(&kanji_run);
+    out
+}
+
 /// The Japanese front end: kana, by the rules above (no data needed).
 pub struct Japanese;
 
