@@ -3,8 +3,9 @@
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::japanese::{resolve_furigana, word_syllables};
 use chimera::phonetics::japanese_speech;
+use chimera::phonetics::japanese_kanji::JapaneseDict;
 use chimera::phonetics::mandarin::MandarinLexicon;
-use chimera::phonetics::syllables::{Lang, lyrics_in};
+use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 
 const EPS: f64 = 1e-9;
 
@@ -59,7 +60,7 @@ fn speech_reads_the_annotation() {
 #[test]
 fn lyrics_read_the_annotation_under_either_latin_language() {
     for lang in [Lang::En, Lang::Tr] {
-        let syls = lyrics_in("運命《さだめ》の", &g(), &MandarinLexicon::new(), lang);
+        let syls = lyrics_in("運命《さだめ》の", &g(), &MandarinLexicon::new(), &JapaneseDict::new(), lang, HanLang::default());
         let texts: Vec<String> = syls.iter().map(|s| s.text.clone()).collect();
         assert_eq!(texts, ["さ", "だ", "め", "の"], "{lang:?}");
         let nuclei: Vec<&str> = syls.iter().map(|s| s.nucleus.ipa.as_str()).collect();

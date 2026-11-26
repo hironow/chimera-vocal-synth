@@ -16,6 +16,7 @@ use crate::anatomy::human::BodyMix;
 use super::english::js_is_space;
 use super::japanese;
 use super::japanese::Japanese;
+use super::japanese_kanji::{JapaneseDict, JapaneseKanji};
 use super::korean::Korean;
 use super::mandarin::{Mandarin, MandarinLexicon, Pinyin};
 use super::russian::Russian;
@@ -323,11 +324,12 @@ pub fn lyrics_to_syllables(text: &str, g2p: &impl WordSource) -> Vec<Syllable> {
 }
 
 /// Lyrics → sung syllables through every built-in front end: pinyin (only words with tones; before
-/// English, which shares its alphabet), English (`g2p`), Korean, Russian, Japanese kana, and
-/// Mandarin with its lexicon (empty: Han characters are skipped). The one list the app, the wasm engine and the CLI
-/// all read lyrics through, so a new front end can't be missing from one of them.
+/// English, which shares its alphabet), English (`g2p`), Korean, Russian, Japanese (kana, and
+/// kanji through its dictionary), and Mandarin with its lexicon (empty: Han characters are
+/// skipped). The one list the app, the wasm engine and the CLI all read lyrics through, so a new
+/// front end can't be missing from one of them.
 pub fn lyrics_to_syllables_with(text: &str, g2p: &impl WordSource, zh: &MandarinLexicon) -> Vec<Syllable> {
-    lyrics_in(text, g2p, zh, Lang::En)
+    lyrics_in(text, g2p, zh, &JapaneseDict::new(), Lang::En, HanLang::default())
 }
 
 /// The language Latin-script lyrics are in. The router tells languages apart by script, which
@@ -340,16 +342,37 @@ pub enum Lang {
     Tr,
 }
 
+/// The language Han characters are in: Mandarin's reading (the default), or Japanese's. The router
+/// can't tell a kanji from a Han character, so the player chooses; words with kana in them are
+/// Japanese whatever this says (the kana says so).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HanLang {
+    #[default]
+    Zh,
+    Ja,
+}
+
 /// Lyrics → sung syllables through every built-in front end, with Latin script read as `lang`:
 /// pinyin (only words with tones; before the Latin-script language, which shares its alphabet),
 /// English (`g2p`) or Turkish, Korean, Russian, Japanese kana, and Mandarin with its lexicon
 /// (empty: Han characters are skipped). The one list the app, the wasm engine and the CLI all read
 /// lyrics through, so a new front end can't be missing from one of them.
-pub fn lyrics_in(text: &str, g2p: &impl WordSource, zh: &MandarinLexicon, lang: Lang) -> Vec<Syllable> {
+pub fn lyrics_in(
+    text: &str,
+    g2p: &impl WordSource,
+    zh: &MandarinLexicon,
+    jp: &JapaneseDict,
+    lang: Lang,
+    han: HanLang,
+) -> Vec<Syllable> {
     // furigana pairs (漢字《かんじ》) become their readings before any front end sees them
     let text = &japanese::resolve_furigana(text);
+    let jp = JapaneseKanji { dict: jp, han };
+    // the kana front end after the kanji one is the safety net for a span the kanji one declined
+    // (你好さくら: Mandarin reads 你好, and さくら — barred from the kanji front end — is still sung)
     match lang {
-        Lang::En => read_lyrics(text, &[&Pinyin, &English(g2p), &Korean, &Russian, &Japanese, &Mandarin(zh)]),
-        Lang::Tr => read_lyrics(text, &[&Pinyin, &Turkish, &Korean, &Russian, &Japanese, &Mandarin(zh)]),
+        Lang::En => read_lyrics(text, &[&Pinyin, &English(g2p), &Korean, &Russian, &jp, &Japanese, &Mandarin(zh)]),
+        Lang::Tr => read_lyrics(text, &[&Pinyin, &Turkish, &Korean, &Russian, &jp, &Japanese, &Mandarin(zh)]),
     }
 }

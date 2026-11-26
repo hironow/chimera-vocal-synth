@@ -11,6 +11,7 @@ pub mod english;
 pub mod inventory;
 pub mod ipa;
 pub mod japanese;
+pub mod japanese_kanji;
 pub mod japanese_speech;
 pub mod korean;
 pub mod mandarin;

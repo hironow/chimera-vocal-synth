@@ -28,7 +28,8 @@ use super::durations::inherent_ms;
 use super::english::{Phrase, is_phrase_punct, split_keeping};
 use super::inventory::phoneme;
 use super::mandarin::MandarinLexicon;
-use super::syllables::{FrontEnd, Lang, lyrics_in};
+use super::japanese_kanji::JapaneseDict;
+use super::syllables::{FrontEnd, HanLang, Lang, lyrics_in};
 use crate::anatomy::human::BodyMix;
 use super::{Intonation, Segment, Syllable};
 
@@ -462,7 +463,14 @@ impl FrontEnd for Turkish {
 /// Lyrics → sung syllables with Latin script read as Turkish ([`Lang::Tr`]); other scripts are
 /// routed as usual, and no dictionary is needed.
 pub fn lyrics_to_syllables(text: &str) -> Vec<Syllable> {
-    lyrics_in(text, &|_: &str, _: bool| Vec::<Segment>::new(), &MandarinLexicon::new(), Lang::Tr)
+    lyrics_in(
+        text,
+        &|_: &str, _: bool| Vec::<Segment>::new(),
+        &MandarinLexicon::new(),
+        &JapaneseDict::new(),
+        Lang::Tr,
+        HanLang::default(),
+    )
 }
 
 /// Turkish text → phrases of segments. Phrase punctuation breaks phrases as in English; numbers
