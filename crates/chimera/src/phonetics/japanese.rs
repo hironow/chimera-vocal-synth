@@ -50,7 +50,7 @@ pub fn is_kana(c: char) -> bool {
 
 /// Marks that only continue a word: the long-vowel marks ー and 〜, the voicing marks, the iteration
 /// marks ゝ ゞ ヽ ヾ, and the hyphen that starts a note of its own.
-fn is_mark(c: char) -> bool {
+pub(crate) fn is_mark(c: char) -> bool {
     matches!(c, '-' | '\u{30FC}' | '\u{FF70}' | '\u{301C}' | '\u{FF5E}' | '\u{3099}'..='\u{309E}' | '\u{30FD}' | '\u{30FE}' | '\u{FF9E}' | '\u{FF9F}')
 }
 
@@ -209,8 +209,9 @@ fn is_palatal(c: &str) -> bool {
     matches!(c, "ɕ" | "tɕ" | "dʑ" | "ɲ" | "ç")
 }
 
-/// A mora, before notes are made of them.
-enum Mora {
+/// A mora, before notes are made of them. The speech reader ([`super::japanese_speech`]) lays the
+/// same morae out on a mora timeline instead of notes.
+pub(crate) enum Mora {
     /// onset consonants (IPA), the vowel, the kana typed, and which of あいうえお it is (a vowel kana
     /// may continue the vowel before it)
     Syl { onset: Vec<&'static str>, vowel: &'static str, src: String, plain: Option<usize> },
@@ -314,7 +315,7 @@ const YOON_GLIDE_AFTER_G: f64 = 0.03;
 /// English's at the start of a word: k 70 ms, p and t 50. With 40 and 30 the release was too short
 /// to be heard as a stop (ぱん as はん, てんき and さかな lost their t and k to the recogniser).
 /// The affricates ち つ say nothing and are sung as the planner sings an affricate.
-fn consonant(ipa: &str) -> Segment {
+pub(crate) fn consonant(ipa: &str) -> Segment {
     let vot = match ipa {
         "k" => Some(0.07),
         "p" | "t" => Some(0.05),
@@ -326,7 +327,7 @@ fn consonant(ipa: &str) -> Segment {
 /// The nasal a ん hums before this mora: that of a stop, affricate, nasal or tap after it, else
 /// (a vowel, a glide, a fricative, the end of a word) a velar one. One of m n ŋ, the nasals the
 /// planner closes a rhyme onto.
-fn nasal_before(next: Option<&Mora>) -> &'static str {
+pub(crate) fn nasal_before(next: Option<&Mora>) -> &'static str {
     let Some(Mora::Syl { onset, .. }) = next else { return "ŋ" };
     match onset.first().copied().unwrap_or("") {
         "p" | "b" | "m" => "m",
@@ -336,19 +337,25 @@ fn nasal_before(next: Option<&Mora>) -> &'static str {
 }
 
 /// Whether the consonant after a っ can be held (a stop, fricative or affricate; not a glide or tap).
-fn can_geminate(next: Option<&Mora>) -> bool {
+pub(crate) fn can_geminate(next: Option<&Mora>) -> bool {
     matches!(next, Some(Mora::Syl { onset, .. }) if onset.first().is_some_and(|c| !matches!(*c, "j" | "w" | "ɾ")))
 }
 
-/// One word of kana → its sung syllables, the last marked as the word's end.
-pub fn word_syllables(word: &str) -> Vec<Syllable> {
+/// One word of kana → its morae with their readings: the singing front end's input, and the speech
+/// reader's ([`super::japanese_speech`]) — the two say the same sounds.
+pub(crate) fn word_morae(word: &str) -> Vec<Mora> {
     let mut kana = normalise(word);
     // the greetings こんにちは and こんばんは end in the particle は, read wa
     let hira: String = kana.iter().map(|k| k.0).collect();
     if let (true, Some(last)) = (hira == "こんにちは" || hira == "こんばんは", kana.last_mut()) {
         last.0 = 'わ';
     }
-    let ms = moras(&kana);
+    moras(&kana)
+}
+
+/// One word of kana → its sung syllables, the last marked as the word's end.
+pub fn word_syllables(word: &str) -> Vec<Syllable> {
+    let ms = word_morae(word);
     let mut out: Vec<Syllable> = Vec::with_capacity(ms.len());
     // the chain's first note (a coda is sung after the chain, and the planner reads it from here),
     // and the vowel the last mora sang (what a vowel kana may continue)

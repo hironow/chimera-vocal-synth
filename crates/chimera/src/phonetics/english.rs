@@ -106,6 +106,20 @@ pub(crate) fn is_phrase_punct(c: char) -> bool {
     matches!(c, '.' | '!' | '?' | ';' | ':' | ',')
 }
 
+/// A phrase's intonation and the pause after it (s), from the run of punctuation that ends it
+/// ("" at the end of the text): a question if it has a "?", a long pause after ". ! ?".
+pub(crate) fn phrase_break(delim: &str) -> (Intonation, f64) {
+    let intonation = if delim.contains('?') { Intonation::Question } else { Intonation::Statement };
+    let pause = if delim.contains(['.', '!', '?']) {
+        0.35
+    } else if !delim.is_empty() {
+        0.18
+    } else {
+        0.3
+    };
+    (intonation, pause)
+}
+
 impl EnglishG2P {
     pub fn new() -> EnglishG2P {
         EnglishG2P::default()
@@ -151,17 +165,10 @@ impl EnglishG2P {
                 said.push(w.clone());
             }
             apply_allophones(&mut segs);
-            let q = delim.contains('?');
-            let pause = if delim.contains(['.', '!', '?']) {
-                0.35
-            } else if !delim.is_empty() {
-                0.18
-            } else {
-                0.3
-            };
+            let (intonation, pause) = phrase_break(delim);
             words.clear();
             if !segs.is_empty() {
-                phrases.push(Phrase { segments: segs, intonation: if q { Intonation::Question } else { Intonation::Statement }, pause, words: said });
+                phrases.push(Phrase { segments: segs, intonation, pause, words: said });
             }
         };
         for part in &parts {
