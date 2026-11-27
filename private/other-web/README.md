@@ -32,8 +32,10 @@ private/other-web/
 dist/
 ├── index.html
 ├── assets/  chimera.wasm (1.5 MB) + AudioEngine/engine/processor/index の js 計 28 KB 程度
-└── data/    cmudict.txt.gz + lindera-ipadic/（形態素辞書の9コンポーネント + NOTICE.txt）
-              + それぞれのライセンスファイル
+├── data/    cmudict.txt.gz + lindera-ipadic/（形態素辞書の9コンポーネント + NOTICE.txt）
+│            + それぞれのライセンスファイル
+└── reference/  このキットの読めるソース一式（main.ts・smoke.ts・この文書ほか6ファイル）。
+               minify後のバンドルと並べて、組み込み方の参照コードとして届く
 ```
 
 JS 全体が約 28 KB なのが依存の証明でもある（React も three も入らない）。静的サーバに
