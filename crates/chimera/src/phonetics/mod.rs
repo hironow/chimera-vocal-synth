@@ -1,4 +1,4 @@
-//! Phonetics: IPA, English G2P, syllables, durations, the gestural planner, singing, beatbox.
+//! Phonetics: IPA, English G2P, syllables, durations, the gestural planner, singing, beatbox, sound effects.
 //! Their output is a [`Plan`] of gestures that a voice plays. These run off the audio thread (they
 //! allocate), except the live note planners in [`sing`] (`*_into`).
 
@@ -18,6 +18,7 @@ pub mod korean;
 pub mod mandarin;
 pub mod planner;
 pub mod russian;
+pub mod sfx;
 pub mod sing;
 pub mod songs;
 pub mod syllables;

@@ -92,7 +92,7 @@ fn semivoiced(c: char) -> Option<char> {
 type Kana = (char, String);
 
 /// The word as hiragana: katakana and half-width folded, voicing marks and iteration marks applied.
-fn normalise(word: &str) -> Vec<Kana> {
+pub(crate) fn normalise(word: &str) -> Vec<Kana> {
     let mut out: Vec<Kana> = Vec::new();
     for ch in word.chars() {
         let full = match ch {
@@ -225,7 +225,7 @@ pub(crate) enum Mora {
     Break,
 }
 
-fn moras(kana: &[Kana]) -> Vec<Mora> {
+pub(crate) fn moras(kana: &[Kana]) -> Vec<Mora> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < kana.len() {

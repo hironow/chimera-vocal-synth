@@ -107,7 +107,7 @@ impl core::fmt::Debug for BeatSound {
 
 /// The consonant's oral gestures with `extra` targets over its own; returns where they start in `out`.
 #[allow(clippy::too_many_arguments)]
-fn oral(body: BodyMix, ipa: &str, a: f64, b: f64, speed: f64, label: &str, extra: &[(ArticKey, f64)], out: &mut Vec<Gesture>) -> usize {
+pub(crate) fn oral(body: BodyMix, ipa: &str, a: f64, b: f64, speed: f64, label: &str, extra: &[(ArticKey, f64)], out: &mut Vec<Gesture>) -> usize {
     let start = out.len();
     let Some(d) = phoneme(ipa, body) else { return start };
     let mut tg = d.targets;
@@ -119,13 +119,13 @@ fn oral(body: BodyMix, ipa: &str, a: f64, b: f64, speed: f64, label: &str, extra
 }
 
 #[allow(clippy::too_many_arguments)]
-fn g(t0: f64, t1: f64, ramp_in: f64, ramp_out: f64, strength: f64, targets: Targets, label: &str, speed: Option<f64>) -> Gesture {
+pub(crate) fn g(t0: f64, t1: f64, ramp_in: f64, ramp_out: f64, strength: f64, targets: Targets, label: &str, speed: Option<f64>) -> Gesture {
     let mut x = Gesture::new(t0, t1, ramp_in, ramp_out, strength, targets).label(label);
     x.speed = speed;
     x
 }
 
-fn tg(pairs: &[(ControlKey, f64)]) -> Targets {
+pub(crate) fn tg(pairs: &[(ControlKey, f64)]) -> Targets {
     let mut t = Targets::default();
     for (k, x) in pairs {
         t.set(*k, *x);
@@ -133,12 +133,12 @@ fn tg(pairs: &[(ControlKey, f64)]) -> Targets {
     t
 }
 
-const fn a(k: ArticKey) -> ControlKey {
+pub(crate) const fn a(k: ArticKey) -> ControlKey {
     ControlKey::Artic(k)
 }
 
 /// Beatboxers snap their releases: faster than speech, and the heavy dorsum is no exception.
-fn snap(gs: &mut [Gesture], speed: f64, ramp_out: f64) {
+pub(crate) fn snap(gs: &mut [Gesture], speed: f64, ramp_out: f64) {
     for x in gs.iter_mut() {
         if x.strength >= 40.0 {
             x.speed = Some(speed);
@@ -149,21 +149,21 @@ fn snap(gs: &mut [Gesture], speed: f64, ramp_out: f64) {
 
 /// A release fricative that starts only after the burst: with the planner's 30 ms ramp it would
 /// grip the articulators while the closure is still held and pry it open early.
-fn after(gs: &mut [Gesture], ramp_in: f64) {
+pub(crate) fn after(gs: &mut [Gesture], ramp_in: f64) {
     for x in gs.iter_mut() {
         x.ramp_in = js_min(x.ramp_in, ramp_in);
     }
 }
 
 /// Glottalic piston: glottis sealed through the closure, larynx raised just before release.
-fn ejective(at: f64, accent: f64, label: &str, out: &mut Vec<Gesture>) {
+pub(crate) fn ejective(at: f64, accent: f64, label: &str, out: &mut Vec<Gesture>) {
     out.push(g(at - 0.012, 0.03, 0.012, 0.03, 8.0, tg(&[(ControlKey::CLOSURE, 1.0)]), label, None));
     out.push(g(-0.05, 0.004, 0.03, 0.08, 40.0, tg(&[(a(ArticKey::Larynx), js_min(1.6, 1.25 + 0.3 * accent))]), label, Some(3.0)));
 }
 
 /// Lung pressure (× the performer's breath pressure) over [a, b], with the glottis held open
 /// until the breath has gone (otherwise the folds start to vibrate on the leftover pressure).
-fn blow(t0: f64, t1: f64, level: f64, abduction: f64, label: &str, tail: f64, out: &mut Vec<Gesture>) {
+pub(crate) fn blow(t0: f64, t1: f64, level: f64, abduction: f64, label: &str, tail: f64, out: &mut Vec<Gesture>) {
     out.push(g(t0, t1 + tail + 0.02, 0.02, 0.03, 6.0, tg(&[(ControlKey::ABDUCTION, abduction)]), label, None));
     out.push(g(t0 - 0.01, t1, 0.02, tail, 1.0, tg(&[(ControlKey::BREATH, level)]), label, None));
 }
