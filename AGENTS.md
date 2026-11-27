@@ -15,6 +15,10 @@ and the CLI) under a React UI. See the README.
 - Keep each fixed bug's reproduction as a test.
 - PRs follow `CONTRIBUTING.md`: the body is written top-down, with evidence, and ends with the
   model and harness that wrote it.
+- **Pushes go to the `forked` remote only** (`hironow/chimera-vocal-synth`), never to `origin`
+  (upstream). Before a push, scan the outgoing diff for secrets — personal paths and hostnames
+  (`/Users/`, `/home/`, ts.net, machine names), keys and tokens — the same grep the hill-climb log
+  rule runs, plus credential patterns.
 - Code outranks this file: fix the file when they disagree. When something breaks unnoticed, add
   a rule here, with a check.
 
@@ -62,7 +66,9 @@ and the CLI) under a React UI. See the README.
   `bun run lint:layout` fails text under 11 px.
 - **Nothing copyrighted goes in git.** `public/shows/` is gitignored; never ship CSD audio or
   anything derived from it.
-- **Voice tuning follows `docs/hill-climb/README.md`** and never edits its judges.
+- **Nothing private goes to a remote.** `private/output/` and `.pi/` stay untracked (the kit's
+  sources under `private/other-web/` are the tracked exception). **Voice tuning follows
+  `docs/hill-climb/README.md`** and never edits its judges.
 
 ## Checks
 
