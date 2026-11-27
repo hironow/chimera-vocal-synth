@@ -6,6 +6,11 @@
  * Steps: rebuild the engine wasm, sync the dictionaries (with their licence files) the example
  * fetches, vite-build the example, smoke the built page, zip the result.
  *
+ * Size rule: the kit folder keeps exactly one copy of the dictionary (in dist/). The zip lands
+ * beside the kit (private/chimera-embed.zip), and the build-time copy under the example's public/
+ * is removed after the build — so zipping the whole private/other-web/ folder for a full handover
+ * (sources + docs + dist) stays near 24 MB instead of doubling the 10.5 MB data.
+ *
  * The trap this exists for: dist/ is only as fresh as its inputs — a stale src/wasm/chimera.wasm
  * or a drifted public/data dictionary would ship silently. So the script rebuilds and re-syncs
  * both before the build, and the smoke runs against the built page, not the dev server.
@@ -59,10 +64,12 @@ const smoke = Bun.spawnSync(["bun", `${ex}/smoke.ts`], { cwd: root, stdout: "inh
 preview.kill();
 if (smoke.exitCode !== 0) fail("the smoke test failed against the build (see the output above)");
 
-console.log("5/5 zip the dist");
-await $`rm -f ${ex}/chimera-embed.zip && cd ${ex} && zip -rq chimera-embed.zip dist`.quiet().nothrow();
+console.log("5/5 zip the dist beside the kit, drop the build-time data copy");
+const zipPath = `${root}/private/chimera-embed.zip`;
+await $`rm -f ${ex}/chimera-embed.zip ${zipPath} && cd ${ex} && zip -rq ${zipPath} dist -x "*.DS_Store"`.quiet().nothrow();
+await $`rm -rf ${ex}/public`.quiet();
 
 console.log((await $`du -sh ${ex}/dist`.quiet()).stdout.toString().trim());
-const zip = Bun.file(`${ex}/chimera-embed.zip`);
-if (await zip.exists()) console.log(`zip: ${(zip.size / 1e6).toFixed(1)} MB (private/other-web/chimera-embed.zip)`);
+const zip = Bun.file(zipPath);
+if (await zip.exists()) console.log(`zip: ${(zip.size / 1e6).toFixed(1)} MB (private/chimera-embed.zip)`);
 console.log("done: hand over private/other-web/dist/ — licence files inside are part of the deal");
