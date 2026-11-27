@@ -38,6 +38,9 @@ for tests and the `chimera` CLI.
   gestures and prosody, with the gestural score and a consonant chart on screen.
   In IPA mode a notice under the box lists the symbols and marks the voice doesn't say
   (`chimera render speech` prints the same as warnings).
+  The **SFX** toggle plays kana as a sound effect (仮SE): the kana is a score, not a word — no
+  lexicon, the morae's phonetic features decide the sound (ドーン, ザーザー, ゴゴゴ;
+  docs/designs/sfx.md, `chimera render sfx` for a WAV).
 - **Sing**: type words and the **Sing** button sings them to a tune picked by its mood, each line
   fitted to a phrase of it (Tempo and Key on the Voice screen); **Record video** sings it again into a
   9:16 clip to share. The keys sing the same words a syllable at a time, legato or not, onto a
