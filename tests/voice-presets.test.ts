@@ -66,7 +66,7 @@ describe("voice presets", () => {
     // the deep bass sits below every modal male
     expect(presetF0(byName.get("Deep bass")!)).toBeLessThan(presetF0(byName.get("Middle-aged man")!));
     // the husky is rougher and tighter than the mature woman's settled voice
-    const husk = byName.get("Husky")!, mature = byName.get("Mature woman")!;
+    const husk = byName.get("Husky woman")!, mature = byName.get("Mature woman")!;
     expect(husk.source.roughness!).toBeGreaterThan(mature.source.roughness!);
     expect(husk.source.tension!).toBeGreaterThan(mature.source.tension!);
     // the nasal voice rides the velum open; the changing voice lets the pitch wander

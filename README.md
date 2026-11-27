@@ -29,8 +29,8 @@ for tests and the `chimera` CLI.
 
 - **Play**: drag the tongue, lips and jaw in a live cutaway of the head; vowel pad, encoders,
   computer keyboard and Web MIDI. Voice presets — twelve built-ins, six people (young to elderly
-  man, young to mature woman, child) and six voice types (whisper, falsetto, deep bass, husky,
-  nasal, a boy's changing voice) — plus any voice you save under a name; the same presets are
+  man, young to mature woman, child) and six voice types (whisper, falsetto, deep bass, husky
+  woman, nasal, a boy's changing voice) — plus any voice you save under a name; the same presets are
   part of the embedding surface (`src/wasm/voice-presets.ts`).
 - **Speak**: English text (CMUdict with a letter-to-sound fallback), Turkish text (EN/TR), IPA, or
   Japanese — kana and kanji read on the singing front end's readings (kanji by morphology,

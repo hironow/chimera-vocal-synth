@@ -105,7 +105,7 @@ export const VOICE_PRESETS: readonly VoicePreset[] = [
     artic: { epilarynx: 0.12 },
   },
   {
-    name: "Husky",
+    name: "Husky woman",
     group: "Voices",
     note: "a woman's rough, tight voice: pressed folds with real jitter, brighter than creak",
     body: { female: 0.75, child: 0 },

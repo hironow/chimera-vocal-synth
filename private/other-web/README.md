@@ -57,7 +57,7 @@ zip にする。辞書の実体が dist/ にしかないので **フォルダ約
 
 `src/wasm/voice-presets.ts` の12の内蔵声はアプリとこの例で同じもの。**People**（Young man /
 Middle-aged man / Elderly man / Young woman / Mature woman / Child）と **Voices**（Whisper /
-Falsetto / Deep bass / Husky / Nasal / Adolescent boy）の2ファミリーで、その分類はプリセット自身の
+Falsetto / Deep bass / Husky woman / Nasal / Adolescent boy）の2ファミリーで、その分類はプリセット自身の
 `group` 順が持っている。ページはチップ行で全12声を見せ、1タップで切り替える（selectは12声を
 1クリックの奥に隠すので採用しなかった）。先頭の Adult male が既定の声への帰り道。
 
