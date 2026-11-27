@@ -12,5 +12,10 @@ public/shows/
 # pi session internals (delegate seeds, task outputs) — never commit
 .pi/
 
-# local output samples (audio the owner asked to keep out of git)
-private/
+# local output: renders and hand-off artifacts stay out of git. The other-web kit's SOURCES are
+# tracked — index.html, main.ts (the __voice handle included), smoke.ts and the docs are code, and
+# build-other-web.ts builds the dist from them; only what the script generates is ignored here
+private/output/
+private/chimera-embed.zip
+private/other-web/dist/
+private/other-web/public/

@@ -3,8 +3,13 @@
  * Export the embedding example as a handover (private/other-web/dist/ + zip) in one command:
  * `bun build-other-web.ts`
  *
- * Steps: rebuild the engine wasm, sync the dictionaries (with their licence files) the example
- * fetches, vite-build the example, smoke the built page, zip the result.
+ * The kit's sources are tracked (index.html, main.ts with its __voice handle, smoke.ts, the docs);
+ * this script is what turns them into the handover, and it refuses to run against a broken kit —
+ * a missing source is a broken checkout, not something to skip silently.
+ *
+ * Steps: check the kit's sources are present, rebuild the engine wasm, sync the dictionaries (with
+ * their licence files) the example fetches, vite-build the example, smoke the built page, zip the
+ * result.
  *
  * Size rule: the kit folder keeps exactly one copy of the dictionary (in dist/). The zip lands
  * beside the kit (private/chimera-embed.zip), and the build-time copy under the example's public/
@@ -24,6 +29,12 @@ const fail = (m: string): never => {
   console.error(`build-other-web: ${m}`);
   process.exit(1);
 };
+
+// the kit's sources are the script's tracked inputs; from a fresh clone they are here, and if one
+// is gone the build must say so instead of packaging a half kit
+console.log("0/5 the kit's sources");
+for (const f of ["index.html", "main.ts", "vite.config.ts", "smoke.ts"])
+  if (!(await Bun.file(`${ex}/${f}`).exists())) fail(`private/other-web/${f} is missing (git restore private/other-web)`);
 
 // an old preview or dev server of the example would let the smoke pass against stale files
 await $`pkill -f "vite preview --config private/other-web"`.quiet().nothrow();

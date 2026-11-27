@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CHIMERA — another web frontend</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #101014; color: #e8e8ea; font: 15px/1.6 system-ui, sans-serif; }
+    main { width: min(560px, 92vw); }
+    h1 { font-size: 18px; font-weight: 600; }
+    .sub { color: #9a9aa2; font-size: 13px; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 72px; margin: 12px 0; padding: 10px; border-radius: 8px; border: 1px solid #2c2c34; background: #17171c; color: inherit; font: inherit; }
+    button { padding: 8px 18px; margin-right: 8px; border-radius: 8px; border: 1px solid #2c2c34; background: #26262e; color: inherit; font: inherit; cursor: pointer; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    #status { color: #9a9aa2; font-size: 13px; }
+    #out { margin-top: 14px; color: #b9d9b9; min-height: 3em; white-space: pre-wrap; }
+    .voices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 0; }
+    .voices .vg { color: #9a9aa2; font-size: 12px; margin-right: 2px; }
+    .voices button { padding: 5px 10px; border-radius: 8px; border: 1px solid #2c2c34; background: #17171c; color: inherit; font: inherit; cursor: pointer; }
+    .voices button.on { border-color: #4fb6f2; color: #4fb6f2; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>CHIMERA の声を、別のフロントエンドで</h1>
+    <p class="sub">このページは React を使いません。エンジン（wasm）のファサード（src/wasm/）と音声層（src/audio/ + src/worklet/）だけを借りています。かなと漢字はエンジン側で日本語として読まれます。</p>
+    <textarea id="text">こんにちは。日本語の声が聞こえますか？</textarea>
+    <div id="voices" class="voices" role="group" aria-label="Voice presets"></div>
+    <div>
+      <button id="speak" disabled>Speak</button>
+      <button id="stop">Stop</button>
+      <span id="status">loading the engine…</span>
+    </div>
+    <div id="out" aria-live="polite"></div>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
