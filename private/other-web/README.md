@@ -76,6 +76,22 @@ wasm/voice-presets.ts の文書のとおり。setBody が気道を作り直し�
 | コードを書く人（ソースがある） | `import { VOICE_PRESETS } from "src/wasm/voice-presets.ts"` — name / group / note / body / source の入った型付き配列。純データなのでエンジンのロードなしで import できる |
 | ソース無しで dist だけ受け取った人 | ページの `window.__voice.presets` に同じ配列がある（`__voice.voice` が今の声、`__voice.applyVoice(p)` がチップと同じ適用経路）。コンソールの一行: `__voice.presets.map(p => p.group + " / " + p.name)` |
 
+## 効果音の窓口（仮SE、セリフとは別）
+
+効果音は**セリフのテキストボックスとは別の窓口**（`#sfxText` + `Play effect`）。ここではかなは
+言葉ではなく**音のスコア** — 辞書も韻律も語彙表も無く、モーラの音韻特徴がそのまま鳴る
+（ドーン=バースト+下降のブーム、ザーザー=摩擦ノイズの反復、ゴゴゴ=連打。`docs/designs/sfx.md`）。
+
+埋め込む側のコードは1行の計画と既存のscheduleだけ:
+
+```ts
+const plan = eng.sfxPlan(text, body);   // かな列 → 自由タイミングのジェスチャ
+engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+```
+
+声のチップ（BodyMix）は両方に効く（子供の体なら効果音も小さくなる）。かなが無い入力は沈黙し、
+ステータスに案内が出る。
+
 ## 手順
 
 ```sh

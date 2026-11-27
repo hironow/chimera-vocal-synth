@@ -120,12 +120,37 @@ const speak = async (): Promise<void> => {
 el("speak").onclick = () => void speak();
 el("stop").onclick = () => engine?.stopSpeech();
 
+/** The sound-effect window (仮SE), separate from the speech box on purpose: here the kana is a
+ * score, not a word — no dictionaries, no prosody, no lexicon (docs/designs/sfx.md). The plan
+ * rides the same schedule path as speech, on the body the voice picker holds. */
+const playSfx = async (): Promise<void> => {
+  if (!eng || !engine) return;
+  const text = el<HTMLTextAreaElement>("sfxText").value.trim();
+  if (!text) return;
+  await engine.start();
+  const plan = eng.sfxPlan(text, voice?.body ?? MALE);
+  const elStatus = document.getElementById("sfxStatus") as HTMLElement;
+  if (!plan.gestures.length) {
+    elStatus.textContent = "かなが無い: 効果音はかなで書く (ドーン, ザーザー)";
+    return;
+  }
+  engine.schedule({
+    gestures: plan.gestures.map((g) => ({ ...g, targets: { ...g.targets } })),
+    segments: plan.segments,
+    end: plan.end,
+  });
+  elStatus.textContent = `${plan.gestures.length} gestures, ${plan.end.toFixed(2)} s`;
+};
+
+el("sfx").onclick = () => void playSfx();
+
 // a handle for smoke tests and for any script that wants to know or drive the voice without the
 // TS sources (the app's mount.tsx does the same with __chimeraEngine): the preset list, the one
 // in use, and the same apply path the chips run
 (window as unknown as { __voice: object }).__voice = {
   get engine() { return engine; },
   speak,
+  playSfx,
   get presets() { return presets; },
   get voice() { return voice; },
   applyVoice(p: Preset) {

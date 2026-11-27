@@ -35,7 +35,17 @@ for (let i = 0; i < 6; i++) {
 const outPreset = await page.locator("#out").textContent();
 const presetOk = rmsPreset > 0.01 && !!outPreset?.includes("sakɯɾa");
 console.log(`preset: rms ${rmsPreset.toFixed(4)}, out ${JSON.stringify(outPreset)}`);
-const failed = !(rms > 0.01) || !out?.includes("sakɯɾa") || !presetOk || errors.length > 0;
+// the sound-effect window: kana as a score, separate from the speech box. ドーン must sound
+await page.locator("#sfxText").fill("ドーン!");
+await page.locator("#sfx").click();
+let rmsSfx = -1;
+for (let i = 0; i < 6; i++) {
+  await page.waitForTimeout(120);
+  rmsSfx = Math.max(rmsSfx, await page.evaluate(() => (window as unknown as { __voice: { engine: { latest: { t: { outRms: number } } | null } } }).__voice.engine?.latest?.t.outRms ?? -1));
+}
+console.log(`sfx: rms ${rmsSfx.toFixed(4)}`);
+const sfxOk = rmsSfx > 0.01;
+const failed = !(rms > 0.01) || !out?.includes("sakɯɾa") || !presetOk || !sfxOk || errors.length > 0;
 console.log(`out: ${JSON.stringify(out)}`);
 console.log(`rms: ${rms.toFixed(4)}`);
 console.log(`errors: ${errors.length ? errors : "none"}`);
