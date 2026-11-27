@@ -1041,7 +1041,7 @@ mod tests {
         // review of #157: with a lexicon that has no entry for its characters, 送别 read as no
         // syllables and `render song` panicked dividing by their count
         let song = DEMO_SONGS.iter().find(|s| s.name == "送别").expect("送别");
-        let syl = lyrics_in(song.lyrics, &EnglishG2P::new(), &MandarinLexicon::new(), Lang::En);
+        let syl = lyrics_in(song.lyrics, &EnglishG2P::new(), &MandarinLexicon::new(), &JapaneseMorph::empty(), Lang::En, HanLang::default());
         assert!(syl.is_empty());
         let e = demo_song_notes(song, &syl, 0.0).unwrap_err();
         assert!(e.contains("送别"), "{e}");
@@ -1052,7 +1052,7 @@ mod tests {
         let g = g2p().unwrap();
         let lex = zh().unwrap();
         for song in DEMO_SONGS {
-            let syl = lyrics_in(song.lyrics, &g, &lex, Lang::En);
+            let syl = lyrics_in(song.lyrics, &g, &lex, &JapaneseMorph::empty(), Lang::En, HanLang::default());
             let notes = demo_song_notes(song, &syl, 0.0).unwrap();
             assert_eq!(notes.len(), song.notes.len(), "{}", song.name);
         }

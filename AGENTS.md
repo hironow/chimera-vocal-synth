@@ -16,9 +16,11 @@ and the CLI) under a React UI. See the README.
 - PRs follow `CONTRIBUTING.md`: the body is written top-down, with evidence, and ends with the
   model and harness that wrote it.
 - **Pushes go to the `forked` remote only** (`hironow/chimera-vocal-synth`), never to `origin`
-  (upstream). Before a push, scan the outgoing diff for secrets — personal paths and hostnames
-  (`/Users/`, `/home/`, ts.net, machine names), keys and tokens — the same grep the hill-climb log
-  rule runs, plus credential patterns.
+  (upstream). The fork runs no GitHub Actions (owner-disabled): a push there is not a CI gate —
+  the local gates are the only verification, so they run before the push. Before pushing, scan
+  the outgoing diff for secrets — personal paths and hostnames (`/Users/`, `/home/`, ts.net,
+  machine names), keys and tokens — the same grep the hill-climb log rule runs, plus credential
+  patterns.
 - Code outranks this file: fix the file when they disagree. When something breaks unnoticed, add
   a rule here, with a check.
 
