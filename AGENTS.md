@@ -21,6 +21,16 @@ and the CLI) under a React UI. See the README.
   the outgoing diff for secrets — personal paths and hostnames (`/Users/`, `/home/`, ts.net,
   machine names), keys and tokens — the same grep the hill-climb log rule runs, plus credential
   patterns.
+- **Upstream syncs into `local-ja-main` are a rebase, not a merge.** Fetch both remotes;
+  fast-forward `forked/main` to `origin/main` first (it is often already there — check with
+  `git rev-parse forked/main origin/main`); back the branch up (`backup/local-ja-main-pre-<new-base>`);
+  predict the work before starting — intersect the incoming files with ours (`git diff
+  --name-only <old-base>..origin/main`) so the conflict surface is known; rebase onto
+  `forked/main`, resolving conflicts by keeping our semantics (the kanji path in the CLI, our
+  extended signatures) and adapting upstream's new call sites to them — in their new tests too,
+  not only their code. Upstream merges with their own fixtures blessed, so the goldens pass
+  unless the resolution changed sound. Then the full local gates, the secret scan, and a
+  `--force-with-lease` push (the rebase rewrote the branch).
 - Code outranks this file: fix the file when they disagree. When something breaks unnoticed, add
   a rule here, with a check.
 
