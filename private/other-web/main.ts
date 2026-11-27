@@ -121,7 +121,8 @@ el("speak").onclick = () => void speak();
 el("stop").onclick = () => engine?.stopSpeech();
 
 /** The sound-effect window (仮SE), separate from the speech box on purpose: here the kana is a
- * score, not a word — no dictionaries, no prosody, no lexicon (docs/designs/sfx.md). The plan
+ * score, not a word — no dictionaries, no prosody, no lexicon (reference/designs/sfx.md in
+ * the handover; docs/designs/sfx.md in the repo). The plan
  * rides the same schedule path as speech, on the body the voice picker holds. */
 const playSfx = async (): Promise<void> => {
   if (!eng || !engine) return;

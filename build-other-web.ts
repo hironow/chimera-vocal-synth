@@ -36,8 +36,11 @@ const fail = (m: string): never => {
 // is gone the build must say so instead of packaging a half kit
 console.log("0/6 the kit's sources");
 const kitSources = ["index.html", "main.ts", "vite.config.ts", "smoke.ts", "README.md", "PROMPT.md"];
-for (const f of kitSources)
-  if (!(await Bun.file(`${ex}/${f}`).exists())) fail(`private/other-web/${f} is missing (git restore private/other-web)`);
+// the two designs the kit's windows rest on: the SFX mapping and the speech reading. The handover
+// must be self-sufficient — a recipient following the README's pointers must find the documents
+const kitDesigns = ["docs/designs/sfx.md", "docs/designs/japanese-kana.md"];
+for (const f of [...kitSources.map((f) => `private/other-web/${f}`), ...kitDesigns])
+  if (!(await Bun.file(`${root}/${f}`).exists())) fail(`${f} is missing (git restore)`);
 
 // an old preview or dev server of the example would let the smoke pass against stale files
 await $`pkill -f "vite preview --config private/other-web"`.quiet().nothrow();
@@ -58,8 +61,9 @@ console.log("3/6 vite build");
 await $`bunx vite build --config private/other-web/vite.config.ts`.cwd(root).quiet();
 
 console.log("4/6 the reference sources into dist");
-await $`mkdir -p ${ex}/dist/reference`;
+await $`mkdir -p ${ex}/dist/reference/designs`;
 for (const f of kitSources) await $`cp ${ex}/${f} ${ex}/dist/reference/${f}`.quiet();
+for (const f of kitDesigns) await $`cp ${root}/${f} ${ex}/dist/reference/designs/${f.split("/").pop()}`.quiet();
 
 console.log("5/6 smoke the built page (not the dev server)");
 const preview = Bun.spawn(["bunx", "vite", "preview", "--config", "private/other-web/vite.config.ts"], {

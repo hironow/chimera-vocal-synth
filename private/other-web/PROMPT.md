@@ -32,6 +32,14 @@
 6. 読めない漢字を残さないこと。どうしても漢字を維持したい箇所以外は、部分的にでも**かなで書く**
    のが最も確実（かなは常に書いた通りに読まれる）。
 
+## 効果音を鳴らす場合（SFX窓口 — セリフとは別の入力）
+
+ページ下部の効果音窓口（`#sfxText` + **Play effect**）は**別の入力**。ここではかなは言葉では
+なく**音のスコア**。指示の仕方: 破裂音=バースト、**濁点=重いブーム**、摩擦音=持続ノイズ、
+ん=ハム、母音が大きさ（a 大きく低い → i 小さく高い）、**ー=延長、っ=急停止、同じモーラの
+反復=連打**。検証は同じページで（窓口に書いて Play effect → 音とステータスの gestures/end）。
+効果音に語彙表はなく、造語でもそのまま鳴る。マッピングの全文は `reference/designs/sfx.md`。
+
 ## 検証（必ず行う）
 
 キットがビルド済み・起動済み（`bun build-other-web.ts` → `bunx vite preview --config
@@ -53,5 +61,5 @@ private/other-web/vite.config.ts` → `http://127.0.0.1:5321/`。dist が最新�
 2. 検証の記録（転写 `/…/` と、出たなら Not read の内容）
 3. 必要なら録音した確認音
 
-参照: 読みの規則の根拠は `docs/designs/japanese-kana.md`（リポジトリ側）、実例は
+参照: 読みの規則の根拠は同梱の `reference/designs/japanese-kana.md`、実例は
 `private/output/sample/README.md`（01–08）。
