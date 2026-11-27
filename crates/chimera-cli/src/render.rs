@@ -304,6 +304,37 @@ pub fn text(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Kana text as a sound effect (仮SE): the kana is a score, not a word.
+/// `render sfx <out> ["ドーン"] [male|female|child]`
+pub fn sfx(ctx: &Ctx, a: &[String]) -> Result<(), String> {
+    let name = arg(a, 0, "out/sfx");
+    let text = arg(a, 1, "ドーン");
+    let body_name = arg(a, 2, "male");
+    let t = Instant::now();
+    let b = crate::body_mix(body_name)?;
+    let plan = chimera::phonetics::sfx::plan(text, b);
+    if plan.gestures.is_empty() {
+        return Err(format!("no kana in {text:?}: a sound effect is spelled in kana (ドーン, ザーザー)"));
+    }
+    let hb = body(body_name)?;
+    let mut voice = HumanVoice::new(FS, hb, 2);
+    voice.set_source(&SourcePatch::f0(text_f0(body_name)));
+    voice.schedule(&plan.gestures);
+    let total = js_round(FS * (plan.end + 0.3)) as usize;
+    let mut out = vec![0f32; total];
+    render_blocks(&mut voice, &mut out);
+    let ms = ms_since(t);
+    let file = wav_name(name);
+    ctx.write_wav(&file, &out)?;
+    println!(
+        "wrote {file}  {} s, {} gestures, rendered in {} ms",
+        fixed(out.len() as f64 / FS, 2),
+        plan.gestures.len(),
+        fixed(ms, 0)
+    );
+    Ok(())
+}
+
 /// Turkish text through its spelling rules and the phrase planner.
 /// `render turkish <out> ["Türkçe metin."] [body]`
 pub fn turkish(ctx: &Ctx, a: &[String]) -> Result<(), String> {

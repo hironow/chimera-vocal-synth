@@ -7,7 +7,7 @@ import { inPlugin } from "../audio/pluginBridge.ts";
 import type { BodyMix } from "../wasm/types.ts";
 import { EnglishG2P, JapaneseMorph, japaneseUnread, MandarinLexicon, hasHan, turkishPhrases, type Lang, type Phrase } from "../wasm/engine.ts";
 import { tokenizeIpa } from "../wasm/engine.ts";
-import { planPhrases, type Plan, type Segment } from "../wasm/engine.ts";
+import { planPhrases, sfxPlan, type Plan, type Segment } from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { ipaPhraseTexts } from "./skipped.ts";
@@ -24,17 +24,20 @@ interface SpeechState {
   text: string;
   /** the text is IPA */
   ipa: boolean;
+  /** the text is a kana sound effect (仮SE): the kana is a score, not a word */
+  sfx: boolean;
   rate: number;
   /** in the plugin: the lines a note says, and the next one */
   lines: string[];
   cursor: number;
-  edit: (e: { text?: string; ipa?: boolean; rate?: number }) => void;
+  edit: (e: { text?: string; ipa?: boolean; sfx?: boolean; rate?: number }) => void;
   setCursor: (i: number) => void;
 }
 
 export const useSpeech = create<SpeechState>((set) => ({
   text: "Hello. Can you hear me?",
   ipa: false,
+  sfx: false,
   rate: 1,
   lines: [],
   cursor: 0,
@@ -102,6 +105,24 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
+/** Play kana as a sound effect: the kana is a score, not a word (docs/designs/sfx.md). Kana-less
+ *  text plans to silence — the box's placeholder says what to type. */
+function speakSfx(text: string, o: { body: BodyMix }): SpokenPlan | null {
+  const plan = sfxPlan(text, o.body);
+  if (!plan.gestures.length) {
+    current = null;
+    notify();
+    return null;
+  }
+  clearUnreadKanji();
+  const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
+  // the transcription echoes the kana: a sound effect has no IPA reading to show
+  const kana = [...text].filter((c) => /[\u3041-\u30FF]/.test(c)).join("");
+  current = { plan, offset: null, id, transcription: kana || text.trim(), words: [] };
+  for (const l of listeners) l(current);
+  return current;
+}
+
 export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number }): SpokenPlan {
   const plan = planPhrases(phrases, { body: o.body, t0: 0, rate: o.rate, f0: o.f0 });
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
@@ -112,8 +133,10 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
 
 /** Say text: IPA, or words read as `lang` (English unless said; kana reads as Japanese whichever
  *  lang is chosen — the engine checks the script first). */
-export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
+export async function speakText(text: string, o: { ipa?: boolean; sfx?: boolean; lang?: Lang; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
+  // a kana sound effect: the kana is a score, not a word — no dictionaries, no prosody
+  if (o.sfx) return speakSfx(text, o);
   // the dictionary loads when the words need it; what it can't read is the notice below
   if (!o.ipa && hasHan(text)) {
     try {

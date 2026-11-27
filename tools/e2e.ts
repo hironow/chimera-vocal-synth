@@ -153,6 +153,42 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   const unreadTrans = await page.locator(".transcription").textContent();
   logs.push(`[${tag}] unread-kanji transcription: ${unreadTrans}`);
   if (unreadTrans !== "Not read: 你好 (kanji: type it in kana)") errors.push(`[${tag}] unread kanji shows: ${unreadTrans}`);
+  // the SFX toggle: kana as a sound effect, not a word (docs/designs/sfx.md). ドーン sounds, the
+  // transcription echoes the kana, and a kana-less box plans to silence
+  await page.locator(".right-speak button", { hasText: "SFX" }).click();
+  await sayBox.fill("ドーン!");
+  await page.getByRole("button", { name: /^Speak$/ }).click();
+  await page.waitForTimeout(500);
+  const sfxTrans = await page.locator(".transcription").textContent();
+  const sfxRms: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(200);
+    sfxRms.push(
+      await page.evaluate(() => {
+        // @ts-expect-error debug handle
+        return window.__chimeraEngine?.latest?.t?.outRms ?? -1;
+      }),
+    );
+  }
+  logs.push(`[${tag}] sfx transcription: ${sfxTrans}, rms ${Math.max(...sfxRms).toFixed(4)}`);
+  if (!sfxTrans?.includes("ドーン")) errors.push(`[${tag}] the sfx transcription doesn't echo the kana: ${sfxTrans}`);
+  if (!(Math.max(...sfxRms) > 0.005)) errors.push(`[${tag}] the sound effect made no sound: ${sfxRms.join(",")}`);
+  // the effect has to end before the button reads Speak again (while it sounds it reads Stop)
+  for (let i = 0; i < 20 && Math.max(...sfxRms.slice(-2)) > 1e-3; i++) {
+    await page.waitForTimeout(150);
+    sfxRms.push(await page.evaluate(() => {
+      // @ts-expect-error debug handle
+      return window.__chimeraEngine?.latest?.t?.outRms ?? -1;
+    }));
+  }
+  if (!(Math.max(...sfxRms.slice(-2)) < 1e-3)) errors.push(`[${tag}] the sound effect never ended: ${sfxRms.slice(-4).join(",")}`);
+  await sayBox.fill("only latin");
+  await page.getByRole("button", { name: /^Speak$/ }).click();
+  await page.waitForTimeout(400);
+  const sfxQuiet = await page.locator(".transcription").textContent();
+  logs.push(`[${tag}] sfx kana-less transcription: ${JSON.stringify(sfxQuiet)}`);
+  if (sfxQuiet && sfxQuiet.includes("ドーン")) errors.push(`[${tag}] the sfx transcription survived the kana-less text: ${sfxQuiet}`);
+  await page.locator(".right-speak button", { hasText: "SFX" }).click();
   await page.locator("button.ipa", { hasText: "ʃ" }).first().click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${outDir}/${tag}-4-pad.png` });

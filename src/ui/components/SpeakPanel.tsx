@@ -22,6 +22,9 @@ const EXAMPLES: Record<Lang, string[]> = {
   tr: ["Merhaba, nasılsın?", "Bugün hava çok güzel.", "Türkçe konuşabiliyor musun?", "Şu köşe yaz köşesi, şu köşe kış köşesi."],
 };
 
+/** what the SFX toggle puts in the box: sounds a manga would draw */
+const SFX_EXAMPLES = ["ドーン!", "ザーザー", "ガシャーン", "ゴゴゴゴ", "ピューン", "ワーン"];
+
 /** The transcription line: what wasn't read first (the line is cut at its end), then the IPA. */
 function transcriptionLine(unread: string[], trans: string): string {
   const notRead = unread.length ? `Not read: ${unread.join(" ")} (kanji: type it in kana)` : "";
@@ -172,7 +175,7 @@ export function SpeakRight() {
   const lang = useSing((s) => s.lang);
   const setLang = useSing((s) => s.setLang);
   // kept in a store, so the plugin saves them with the project and reads them on the audio thread
-  const { text, ipa, rate, edit } = useSpeech();
+  const { text, ipa, sfx, rate, edit } = useSpeech();
   const setText = (v: string) => edit({ text: v });
   const setIpa = (v: boolean) => edit({ ipa: v });
   const setRate = (v: number) => edit({ rate: v });
@@ -206,7 +209,7 @@ export function SpeakRight() {
       await start();
       // the audio didn't start (the error shows on the bar): speaking would only light Stop
       if (!useStore.getState().started) return;
-      await speakText(text, { ipa, lang, body, rate, f0 });
+      await speakText(text, { ipa, sfx, lang, body, rate, f0 });
     } finally {
       setBusy(false);
     }
@@ -249,6 +252,21 @@ export function SpeakRight() {
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
           Text is IPA
         </Chip>
+        {/* kana as a sound effect (仮SE): the kana is a score, not a word. The plugin speaks in
+            Rust, which has no SFX surface yet, so the toggle lives in the browser only */}
+        {!inPlugin && (
+          <Chip
+            on={sfx}
+            onClick={() => {
+              // the box follows the toggle: a speech example gives way to a sound, and back
+              const swap = sfx && SFX_EXAMPLES.includes(text) ? EXAMPLES[lang][0] : !sfx && EXAMPLES[lang].includes(text) ? SFX_EXAMPLES[0] : null;
+              if (swap !== null) edit({ text: swap });
+              edit({ sfx: !sfx });
+            }}
+          >
+            SFX
+          </Chip>
+        )}
       </ActionBar>
       <Screen className="s-say" label="What to say">
         <div className={`say${inPlugin ? " say-lined" : ""}`}>
@@ -267,9 +285,11 @@ export function SpeakRight() {
               placeholder={
                 ipa
                   ? "Type IPA, for example ˈhɛloʊ"
-                  : inPlugin
-                    ? "One line per note"
-                    : "Type something for the voice to say (kana and kanji read as Japanese, the particles as they are said; what can't be read is noted)"
+                  : sfx
+                    ? "Type a sound effect in kana: ドーン, ザーザー, ゴゴゴ — the kana is the sound, not a word"
+                    : inPlugin
+                      ? "One line per note"
+                      : "Type something for the voice to say (kana and kanji read as Japanese, the particles as they are said; what can't be read is noted)"
               }
             />
           </div>

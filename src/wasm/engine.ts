@@ -286,6 +286,12 @@ export function planPhrases(phrases: { segments: Segment[]; intonation?: "statem
   return call("planPhrases", { phrases: phrases.map((p) => ({ segments: p.segments, intonation: p.intonation, pause: p.pause })), options });
 }
 
+/** Kana text as a sound effect (仮SE): the kana is a score, not a word — no lexicon, the morae's
+ * phonetic features decide the sound on a free timeline. Kana-less text plans to silence. */
+export function sfxPlan(text: string, body: BodyMix): Plan {
+  return call("sfxPlan", { text, body });
+}
+
 export function planSong(notes: SungNote[], options: { body: BodyMix; bpm: number; t0: number; vibrato: number }): Plan {
   return call("planSong", { notes, options });
 }

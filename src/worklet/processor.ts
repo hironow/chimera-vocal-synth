@@ -136,7 +136,9 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         // planning happened on the main thread; the engine shifts the gestures onto its clock
         const n = writeGestures(this.mem, x.engine_records(h), m.gestures, MAX_GESTURES);
         const off = x.engine_schedule(h, n, m.lead ?? 0.03, m.replace ? 1 : 0);
-        if (m.segments.length) this.post({ type: "planned", id: m.id, t0: off, end: m.end + off, segments: m.segments.map((s) => ({ ...s, t0: s.t0 + off, t1: s.t1 + off })) });
+        // every schedule is confirmed: the plan's owner waits for this reply to know when its
+        // utterance ends (a kana sound effect carries no segments and still needs its clock)
+        this.post({ type: "planned", id: m.id, t0: off, end: m.end + off, segments: m.segments.map((s) => ({ ...s, t0: s.t0 + off, t1: s.t1 + off })) });
         break;
       }
       case "stopSpeech":
