@@ -155,12 +155,27 @@ fn syl(body: BodyMix, mora: &Mora, t: f64, geminate: bool, rest: &[Mora], plan: 
         // glides (j w) need nothing of their own: the vowel's artic slides in
     }
     // the vowel's voiced body — the boom of ど, the wail of ワーン, the a inside さ. A hummed
-    // mora already was its body
+    // mora already was its body. What separates an event from a spoken word is the contour: the
+    // loudness attacks and decays, and the pitch moves — impacts fall, small bright vowels with
+    // ー sweep up (ピューン), anything else eases down slightly
     if body_at.is_finite() {
         let targets = vowel_artic(vowel, body).map(|art| artic_targets(&art)).unwrap_or_default();
         out.push(g(body_at, body_at + dur, 0.02, if cut { 0.012 } else { 0.09 }, 3.0, targets, &src, None));
-        out.push(g(body_at, body_at + dur, 0.02, 0.05, 6.0, tg(&[(ControlKey::F0, f0)]), &src, None));
-        out.push(g(body_at - 0.01, body_at + dur, 0.02, 0.04, 1.0, tg(&[(ControlKey::BREATH, 0.95 * level)]), &src, None));
+        let rising = longs > 0 && matches!(*vowel, "i" | "e");
+        let (peak, settle) = if first.is_some_and(is_plosive) {
+            // 濁点 digs deeper than its voiceless twin: the boom keeps falling
+            if first.is_some_and(is_voiced) { (f0 * 1.3, f0 * 0.6) } else { (f0 * 1.4, f0 * 0.8) }
+        } else if rising {
+            (f0 * 1.55, f0 * 0.85) // the sweep climbs
+        } else {
+            (f0 * 1.08, f0 * 0.9)
+        };
+        let top = if rising { body_at + 0.05 } else { body_at + 0.06 };
+        out.push(g(body_at, top, 0.015, 0.02, 8.0, tg(&[(ControlKey::F0, peak)]), &src, None));
+        out.push(g(top, body_at + dur, 0.04, 0.06, 8.0, tg(&[(ControlKey::F0, settle)]), &src, None));
+        // the loudness: an attack, then a decay — not the even level of speech
+        out.push(g(body_at - 0.01, body_at + 0.07, 0.015, 0.02, 1.0, tg(&[(ControlKey::BREATH, 1.15 * level)]), &src, None));
+        out.push(g(body_at + 0.07, body_at + dur, 0.02, if cut { 0.012 } else { 0.12 }, 1.0, tg(&[(ControlKey::BREATH, 0.72 * level)]), &src, None));
         t = body_at + dur;
     }
     if cut {

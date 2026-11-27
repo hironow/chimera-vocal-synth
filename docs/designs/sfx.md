@@ -32,6 +32,7 @@ speech fixups such as the こんにちは particle rule), then played on a free 
 | ー | extends the sound before it (nine tenths of a mora each) |
 | っ | stops it short — a hard cut and a glottal seal; before a burst it is the held geminate closure |
 | a mora repeating itself | room between the hits (0.09 s) — the roll of ゴゴゴ |
+| every body | an attack-decay loudness envelope and a pitch contour: impacts fall (濁点 digs deeper than its voiceless twin), small bright vowels with ー sweep up (ピューン) — the difference between an event and a spoken word |
 
 Rendering uses beatbox's scoring idioms (`oral`, `snap`, `blow`, glottal `CLOSURE`) — not the
 speech planner: no words, phrasing or intonation. Monophonic like beatbox. The plan goes down the
