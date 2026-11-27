@@ -36,7 +36,7 @@ function renderPreset(p: (typeof vp.VOICE_PRESETS)[number]): Float32Array {
   const h = fn("engine_new")(FS);
   fn("engine_set_body")(h, p.body.female, p.body.child);
   const values = new Float64Array(x.memory.buffer, fn("engine_values")(h), 32).fill(NaN);
-  const source = { ...eng.DEFAULT_SOURCE, ...p.source, voiced: true } as Record<string, number | boolean>;
+  const source = { ...eng.DEFAULT_SOURCE, ...p.source } as Record<string, number | boolean>;
   const SOURCE_KEYS = ["f0", "glide", "pressure", "breathiness", "tension", "fry", "roughness", "vibratoDepth", "vibratoRate", "drift", "voiced", "brightness"];
   for (const [k, v] of Object.entries(source)) values[SOURCE_KEYS.indexOf(k)] = typeof v === "boolean" ? (v ? 1 : 0) : v;
   fn("engine_set_source")(h);
@@ -163,11 +163,15 @@ function steadyVoice(p: (typeof vp.VOICE_PRESETS)[number]): Float32Array {
 const slug = (n: string) => n.toLowerCase().replaceAll(" ", "-");
 mkdirSync(OUT, { recursive: true });
 console.log(`sentence: ${SENTENCE}  →  ${OUT.replace(ROOT, "")}/`);
-console.log("preset              f0 (Hz)  periodicity  tilt 2-5k/0.2-1k   [steady vowel fingerprint; wavs are the sentence]");
+console.log("preset              f0 (Hz)  periodicity  tilt 2-5k/0.2-1k    rms   [steady vowel; wavs are the sentence]");
 for (const p of vp.VOICE_PRESETS) {
   const s = renderPreset(p);
   writeWav(`${OUT}/${slug(p.name)}.wav`, s);
-  const { f0, periodicity, tilt } = analyze(steadyVoice(p));
-  console.log(`${p.name.padEnd(18)} ${f0.toFixed(0).padStart(6)}    ${periodicity.toFixed(3).padStart(8)}    ${tilt.toFixed(1).padStart(8)} dB`);
+  const steady = steadyVoice(p);
+  const { f0, periodicity, tilt } = analyze(steady);
+  let rms = 0;
+  for (let i = 0; i < steady.length; i++) rms += steady[i] * steady[i];
+  rms = Math.sqrt(rms / steady.length);
+  console.log(`${p.name.padEnd(18)} ${f0.toFixed(0).padStart(6)}    ${periodicity.toFixed(3).padStart(8)}    ${tilt.toFixed(1).padStart(8)} dB  ${rms.toFixed(3).padStart(6)}`);
 }
 console.log("listen to the WAVs; the presets should read as distinct people, not as knobs.");
