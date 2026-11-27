@@ -26,6 +26,25 @@ export interface BeatState {
   hostBpm: number;
 }
 
+/** A voice the player saved: everything that shapes the sound, under a name. */
+export interface SavedVoice {
+  name: string;
+  body: BodyMix;
+  source: VoiceSource;
+  artic: HumanArtic;
+  tipFree: boolean;
+}
+
+const KEPT_PRESETS = "chimera-voice-presets";
+
+function loadSavedPresets(): Record<string, SavedVoice> {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT_PRESETS) ?? "{}") as Record<string, SavedVoice>;
+  } catch {
+    return {};
+  }
+}
+
 export interface ViewOptions {
   pressure: boolean;
   particles: boolean;
@@ -48,6 +67,8 @@ interface State {
   source: VoiceSource;
   artic: HumanArtic;
   tipFree: boolean;
+  /** voices saved in this browser (see saveVoicePreset); the built-ins live in wasm/voice-presets.ts */
+  voicePresets: Record<string, SavedVoice>;
   volume: number;
   /** sustained breath (drone) independent of keys */
   hold: boolean;
@@ -85,6 +106,11 @@ interface State {
   previewBody: (b: BodyMix) => void;
   setSource: (v: Partial<VoiceSource>) => void;
   setArtic: (v: Partial<HumanArtic>, tipFree?: boolean) => void;
+  /** put a preset on the voice (a built-in from wasm/voice-presets.ts, or any preset shape) */
+  applyVoice: (p: { body: BodyMix; source: Partial<VoiceSource>; artic?: Partial<HumanArtic>; tipFree?: boolean }) => void;
+  /** name the voice as it is now (body, sound, articulators) and keep it in this browser */
+  saveVoicePreset: (name: string) => void;
+  deleteVoicePreset: (name: string) => void;
   setVolume: (v: number) => void;
   setHold: (h: boolean) => void;
   /** Breathe: on (starting the audio first, if need be) or off */
@@ -169,6 +195,7 @@ export const useStore = create<State>((set, get) => ({
     return { ...NEUTRAL, ttX: tip.x, ttY: tip.y };
   })(),
   tipFree: true,
+  voicePresets: loadSavedPresets(),
   volume: 0.8,
   hold: false,
   heldNotes: [],
@@ -339,6 +366,26 @@ export const useStore = create<State>((set, get) => ({
   setArtic: (v, tipFree) => {
     set((s) => ({ artic: { ...s.artic, ...v }, tipFree: tipFree ?? s.tipFree }));
     engine.setArtic(v, tipFree);
+  },
+  applyVoice: (p) => {
+    // the order is not stylistic: setBody rebuilds the airway and re-derives the body's default
+    // f0, which the preset's own f0 then replaces (the same rule wasm/voice-presets.ts documents)
+    get().setBody(p.body);
+    get().setSource(p.source);
+    if (p.artic || p.tipFree !== undefined) get().setArtic(p.artic ?? {}, p.tipFree);
+  },
+  saveVoicePreset: (name) => {
+    const n = name.trim();
+    if (!n) return;
+    const s = get();
+    const kept = { ...s.voicePresets, [n]: { name: n, body: s.body, source: { ...s.source }, artic: { ...s.artic }, tipFree: s.tipFree } };
+    localStorage.setItem(KEPT_PRESETS, JSON.stringify(kept));
+    set({ voicePresets: kept });
+  },
+  deleteVoicePreset: (name) => {
+    const { [name]: _gone, ...kept } = get().voicePresets;
+    localStorage.setItem(KEPT_PRESETS, JSON.stringify(kept));
+    set({ voicePresets: kept });
   },
   setVolume: (v) => {
     set({ volume: v });

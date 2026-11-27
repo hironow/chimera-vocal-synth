@@ -20,6 +20,7 @@ import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
 import type { Mode } from "./store.ts";
 import type { BodyName } from "../worklet/protocol.ts";
 import { BodyPad } from "./components/BodyPad.tsx";
+import { VoicePresets } from "./components/VoicePresets.tsx";
 import { ResizeGrip } from "./components/ResizeGrip.tsx";
 import { presetOf, PRESETS } from "./body.ts";
 
@@ -141,6 +142,7 @@ function BodyControl() {
         ]}
       />
       <BodyPad />
+      <VoicePresets />
     </div>
   );
 }

@@ -1104,6 +1104,51 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* the voice presets row: a menu of voices plus save/delete, under the body's own controls */
+.voice-presets {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-presets .menu {
+  flex: 1;
+  min-width: 0;
+}
+
+.voice-presets button {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--blue-dim);
+  border-radius: 0;
+  background: #000;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.voice-presets button:hover {
+  border-color: var(--blue);
+}
+
+.voice-name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--blue);
+  border-radius: 0;
+  background: #000;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  outline: none;
 }
 
 .body-pad {
