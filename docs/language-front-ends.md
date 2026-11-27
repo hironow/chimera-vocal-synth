@@ -29,7 +29,7 @@ Korean and Mandarin need (`ɕ ʑ tɕ dʑ tʂ dʐ ɥ`, step 3), aspiration as the
 | Latin | English | CMUdict (letter-to-sound until it loads) | `phonetics/english.rs`, `syllables.rs` |
 | Hangul | Korean | nothing: a block's letters are its sounds | `phonetics/korean.rs` |
 | Cyrillic | Russian | nothing: spelling rules, stress marked with an acute ([russian.md](russian.md)) | `phonetics/russian.rs` |
-| Kana and kanji | Japanese | kana are their sounds; kanji through `public/data/japanese.txt.gz` (131 KB, fetched when lyrics have Han characters and JA is chosen; [Japanese](#japanese), below) | `phonetics/japanese.rs`, `phonetics/japanese_kanji.rs` |
+| Kana and kanji | Japanese | kana are their sounds; kanji through the morphological reader (`public/data/lindera-ipadic/`, its nine components fetched when kanji is first read; [Japanese](#japanese), below) | `phonetics/japanese.rs`, `phonetics/japanese_kanji.rs`, `phonetics/japanese_morph.rs` |
 | Han | Mandarin | `public/data/mandarin.txt.gz` (208 KB, fetched when lyrics have Han characters) | `phonetics/mandarin.rs` |
 | Latin with tones | Mandarin as pinyin | nothing (checked against Mandarin's 411 syllables) | `phonetics/mandarin.rs` (`Pinyin`) |
 | Latin, when chosen | Turkish | nothing: spelling rules, stress by rule ([turkish.md](turkish.md)) | `phonetics/turkish.rs` |
@@ -81,18 +81,21 @@ it, untried) and the stiff voice of tense stops. A Korean speaker's ear is still
 ## Japanese
 
 Hiragana, katakana (and half-width katakana) are read as they are written, with no dictionary.
-**Kanji reads through a dictionary of whole words** (`phonetics/japanese_kanji.rs`): the front end
-longest-matches the word against JMdict's common words (a key may hold the okurigana too: 思う,
-お腹), and the reading goes through the same mora rules the kana do — 思います is 思い (its own
-key) then ます, 運命 is うんめい. A kanji the dictionary can't read is skipped, and the kana
-around it still sings (さ私く is sa-ku); name the reading with furigana (運命《さだめ》) and no
-dictionary is needed. Which language Han characters are in is the player's ZH/JA; the default
+**Kanji reads by morphology** (`phonetics/japanese_kanji.rs`, on
+[`phonetics/japanese_morph.rs`](../designs/japanese-kana.md)): the word is tokenized with lindera
+over IPADIC (`public/data/lindera-ipadic/`, its nine components fetched when kanji is first read),
+and the reading goes through the same mora rules the kana do — 思います is 思い then ます, 咲く
+reads, and the particles come out as they are said (は ヘ→ワ エ, こんにちは コンニチワ), from
+IPADIC's pronunciation column. A word IPADIC has no reading for (Chinese text, invented words)
+is skipped, and the kana around it still sings; name the reading with furigana (運命《さだめ》)
+and no dictionary is needed — also for a word with two legitimate readings (空く is すく hungry
+and あく vacant; morphology can't choose, the pair can). Which language Han characters are in is the player's ZH/JA; the default
 stays Mandarin's readings, and a word with kana in it is Japanese whatever the choice (the kana
 says so). Type Japanese lyrics in kana or furigana, as most singing editors expect. Kana need no
 choice in the EN/TR setting (`Lang` only says what Latin script is). Speak reads the same readings
-on its 0.13 s mora timeline (`phonetics/japanese_speech.rs`), the kanji through the dictionary
-too — there is no Mandarin speech to defer to, so speech reads Han as Japanese whichever `Lang` is
-chosen, and `unread_kanji` says what the dictionary couldn't.
+on its 0.13 s mora timeline (`phonetics/japanese_speech.rs`), the kanji through the reader too —
+there is no Mandarin speech to defer to, so speech reads Han as Japanese whichever `Lang` is
+chosen, and `unread_kanji` says what the reader couldn't.
 
 **One mora is one note**, the convention of Japanese singing, so a note is the unit the song counts
 in and a lyric sets as many notes as it has morae:
@@ -429,9 +432,8 @@ three of four comparisons.
 
 - **More language choices.** Routing by script can't tell German from English, so Latin text is
   English unless it is toned pinyin or Turkish is chosen. Han characters follow the player's
-  ZH/JA, and a kanji the Japanese dictionary can't read (under JA) is skipped — per-character
-  readings would guess, and a proper morphological analyser (lindera, its IPAdic ~40 MB) waits
-  for the dictionary's misses to prove the need. Cantonese waits with it. Each new Latin-script
+  ZH/JA, and a word IPADIC has no reading for (under JA) is skipped — per-character readings
+  would guess. Cantonese waits with it. Each new Latin-script
   language joins `Lang`, the one language setting (#40).
 - **Bends on live notes:** a key pressed in Sing or a note from the plugin (`plan_note_on`) sings
   the note's pitch.

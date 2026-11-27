@@ -140,19 +140,19 @@ async function run(viewport: { width: number; height: number }, tag: string) {
     );
   }
   if (!(Math.max(...kanaRms.slice(-3)) < 1e-3)) errors.push(`[${tag}] voice still sounding after the kana phrase: ${kanaRms.slice(-3).join(",")}`);
-  await sayBox.fill("日本");
+  await sayBox.fill("日本語");
   await page.getByRole("button", { name: /^Speak$/ }).click();
   await page.waitForTimeout(500);
   const kanjiTrans = await page.locator(".transcription").textContent();
   logs.push(`[${tag}] kanji transcription: ${kanjiTrans}`);
-  if (!kanjiTrans?.includes("ɲiho")) errors.push(`[${tag}] kanji input wasn't read through the dictionary: ${kanjiTrans}`);
-  // a kanji the dictionary can't read is what the notice is for
-  await sayBox.fill("玲");
+  if (!kanjiTrans?.includes("ɲihoŋgo")) errors.push(`[${tag}] kanji input wasn't read through the dictionary: ${kanjiTrans}`);
+  // a kanji the reader has no reading for (Chinese text) is what the notice is for
+  await sayBox.fill("你好");
   await page.getByRole("button", { name: /^Speak$/ }).click();
   await page.waitForTimeout(500);
   const unreadTrans = await page.locator(".transcription").textContent();
   logs.push(`[${tag}] unread-kanji transcription: ${unreadTrans}`);
-  if (unreadTrans !== "Not read: 玲 (kanji: type it in kana)") errors.push(`[${tag}] unread kanji shows: ${unreadTrans}`);
+  if (unreadTrans !== "Not read: 你好 (kanji: type it in kana)") errors.push(`[${tag}] unread kanji shows: ${unreadTrans}`);
   await page.locator("button.ipa", { hasText: "ʃ" }).first().click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${outDir}/${tag}-4-pad.png` });

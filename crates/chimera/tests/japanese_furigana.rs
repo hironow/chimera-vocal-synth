@@ -3,7 +3,7 @@
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::japanese::{resolve_furigana, word_syllables};
 use chimera::phonetics::japanese_speech;
-use chimera::phonetics::japanese_kanji::JapaneseDict;
+use chimera::phonetics::japanese_morph::JapaneseMorph;
 use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 
@@ -12,7 +12,7 @@ fn g() -> EnglishG2P {
     EnglishG2P::new()
 }
 fn reads(t: &str, want: &str) {
-    let got: Vec<String> = japanese_speech::phrases(t, &g(), &JapaneseDict::new())
+    let got: Vec<String> = japanese_speech::phrases(t, &g(), &JapaneseMorph::empty())
         .into_iter()
         .flat_map(|p| p.segments)
         .map(|s| s.ipa)
@@ -53,7 +53,7 @@ fn speech_reads_the_annotation() {
     reads("走《はし》る", "h a ɕ i ɾ ɯ");
     reads("明日《あす》を", "a s ɯ o");
     // every segment has an explicit duration (the mora timeline)
-    for p in japanese_speech::phrases("運命《さだめ》だ、世界《せかい》", &g(), &JapaneseDict::new()) {
+    for p in japanese_speech::phrases("運命《さだめ》だ、世界《せかい》", &g(), &JapaneseMorph::empty()) {
         for s in &p.segments {
             assert!(s.dur.is_some() && s.dur.unwrap() > 0.0, "{s:?}");
         }
@@ -63,7 +63,7 @@ fn speech_reads_the_annotation() {
 #[test]
 fn lyrics_read_the_annotation_under_either_latin_language() {
     for lang in [Lang::En, Lang::Tr] {
-        let syls = lyrics_in("運命《さだめ》の", &g(), &MandarinLexicon::new(), &JapaneseDict::new(), lang, HanLang::default());
+        let syls = lyrics_in("運命《さだめ》の", &g(), &MandarinLexicon::new(), &JapaneseMorph::empty(), lang, HanLang::default());
         let texts: Vec<String> = syls.iter().map(|s| s.text.clone()).collect();
         assert_eq!(texts, ["さ", "だ", "め", "の"], "{lang:?}");
         let nuclei: Vec<&str> = syls.iter().map(|s| s.nucleus.ipa.as_str()).collect();

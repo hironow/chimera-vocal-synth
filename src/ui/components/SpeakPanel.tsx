@@ -269,7 +269,7 @@ export function SpeakRight() {
                   ? "Type IPA, for example ˈhɛloʊ"
                   : inPlugin
                     ? "One line per note"
-                    : "Type something for the voice to say (kana and kanji read as Japanese; what the dictionary can't read is noted — type わ and え for the particles)"
+                    : "Type something for the voice to say (kana and kanji read as Japanese, the particles as they are said; what can't be read is noted)"
               }
             />
           </div>

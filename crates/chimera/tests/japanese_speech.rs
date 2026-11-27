@@ -3,7 +3,10 @@
 //! (`phonetics::japanese`), so the tests here assert what that front end's docs promise, laid out
 //! on the mora timeline. Kana used to be dropped by the English word splitter, so nothing sounded.
 use chimera::phonetics::english::EnglishG2P;
-use chimera::phonetics::japanese_kanji::JapaneseDict;
+#[path = "fixtures/morph.rs"]
+mod morph;
+
+use chimera::phonetics::japanese_morph::JapaneseMorph;
 use chimera::phonetics::japanese_speech::{GESTURE_CAP_MORAE, MORA, contains_kana, phrases, phrases_in, unread_kanji};
 use chimera::phonetics::syllables::Lang;
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, plan_phrases};
@@ -16,7 +19,7 @@ fn g() -> EnglishG2P {
     EnglishG2P::new()
 }
 fn say(t: &str) -> Vec<chimera::phonetics::english::Phrase> {
-    phrases(t, &g(), &JapaneseDict::new())
+    phrases(t, &g(), &JapaneseMorph::empty())
 }
 fn segs(t: &str) -> Vec<Segment> {
     say(t).into_iter().flat_map(|p| p.segments).collect()
@@ -286,69 +289,62 @@ fn speech_never_panics_and_keeps_one_word_per_word_end() {
     let (plain, d) = (g(), dict());
     for s in strings(5000) {
         for en in [&plain, &d] {
-            for p in phrases(&s, en, &JapaneseDict::new()) {
+            for p in phrases(&s, en, &JapaneseMorph::empty()) {
                 assert_eq!(p.words.len(), p.segments.iter().filter(|s| s.word_end == Some(true)).count(), "{s:?}: {:?}", p.words);
             }
         }
     }
 }
 
-// ---------------------------------------------------------------- kanji through the dictionary
+// ---------------------------------------------------------------- kanji through the reader
 
-fn jp(words: &str) -> JapaneseDict {
-    let mut d = JapaneseDict::new();
-    d.load(words);
-    d
+fn say_jp(t: &str) -> Vec<chimera::phonetics::english::Phrase> {
+    phrases(t, &g(), &morph::morph())
 }
-fn say_jp(t: &str, d: &JapaneseDict) -> Vec<chimera::phonetics::english::Phrase> {
-    phrases(t, &g(), d)
-}
-fn reads_jp(t: &str, d: &JapaneseDict, want: &str) {
-    let got: Vec<String> = say_jp(t, d).into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
+fn reads_jp(t: &str, want: &str) {
+    let got: Vec<String> = say_jp(t).into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
     assert_eq!(got.join(" "), want, "{t:?}");
 }
 
 #[test]
-fn kanji_reads_through_the_dictionary() {
-    let d = jp("桜\tさくら\n日本\tにほん\nお腹\tおなか\n");
-    reads_jp("桜", &d, "s a k ɯ ɾ a");
+fn kanji_reads_through_the_reader() {
+    reads_jp("桜", "s a k ɯ ɾ a");
     // kanji alone is Japanese speech now, not the English reader dropping it
-    reads_jp("日本", &d, "ɲ i h o ŋ");
+    reads_jp("日本", "ɲ i h o ŋ");
     // a mixed word reads whole, one word (it used to be お plus a dropped 腹)
-    reads_jp("お腹", &d, "o n a k a");
-    assert_eq!(word_ends(&say_jp("お腹", &d)[0]), 1);
+    reads_jp("お腹", "o n a k a");
+    assert_eq!(word_ends(&say_jp("お腹")[0]), 1);
 }
 
 #[test]
 fn kanji_reads_whichever_latin_language_is_chosen() {
-    let d = jp("桜\tさくら\n");
-    let got: Vec<String> =
-        phrases_in("桜", &g(), Lang::Tr, &d).into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
+    let got: Vec<String> = phrases_in("桜", &g(), Lang::Tr, &morph::morph())
+        .into_iter()
+        .flat_map(|p| p.segments)
+        .map(|s| s.ipa)
+        .collect();
     assert_eq!(got.join(" "), "s a k ɯ ɾ a");
 }
 
 #[test]
-fn furigana_beats_the_dictionary() {
-    let d = jp("運命\tうんめい\n");
-    reads_jp("運命《さだめ》", &d, "s a d a m e");
+fn furigana_beats_the_reader() {
+    reads_jp("運命《さだめ》", "s a d a m e");
 }
 
 #[test]
 fn an_unread_kanji_sounds_nothing_and_is_reported() {
-    let d = jp("桜\tさくら\n");
-    // the kana around an unread kanji still sounds
-    reads_jp("さ私く", &d, "s a k ɯ");
-    assert_eq!(unread_kanji("さ私く", &d), ["私"]);
-    // what no key reaches is the notice, runs in order
-    assert_eq!(unread_kanji("桜と玲と瑠", &d), ["玲", "瑠"]);
+    // the kana around an unread kanji still sounds (私 is not in the fixture's dictionary)
+    reads_jp("さ私く", "s a k ɯ");
+    assert_eq!(unread_kanji("さ私く", &morph::morph()), ["私"]);
+    // what no reading reaches is the notice, runs in order
+    assert_eq!(unread_kanji("桜と玲と瑠", &morph::morph()), ["玲", "瑠"]);
     // a furigana pair needs no dictionary, so it is never reported
-    assert_eq!(unread_kanji("運命《さだめ》", &JapaneseDict::new()), Vec::<String>::new());
+    assert_eq!(unread_kanji("運命《さだめ》", &JapaneseMorph::empty()), Vec::<String>::new());
 }
 
 #[test]
-fn the_dictionary_changes_nothing_for_plain_kana() {
-    let d = jp("桜\tさくら\n");
-    let (a, b) = (say("こんにちは。"), say_jp("こんにちは。", &d));
+fn the_reader_changes_nothing_for_plain_kana() {
+    let (a, b) = (say("こんにちは。"), say_jp("こんにちは。"));
     assert_eq!(a.len(), b.len());
     for (x, y) in a.iter().zip(&b) {
         let xa: Vec<_> = x.segments.iter().map(|s| (s.ipa.as_str(), s.dur)).collect();
@@ -359,21 +355,20 @@ fn the_dictionary_changes_nothing_for_plain_kana() {
 
 #[test]
 fn kanji_does_not_disturb_the_english_around_it() {
-    let d = jp("桜\tさくら\n");
     let mut want: Vec<String> = segs("hello").into_iter().map(|s| s.ipa).collect();
     want.extend(["s", "a", "k", "ɯ", "ɾ", "a"].map(String::from));
     let got: Vec<String> =
-        say_jp("hello 桜", &d).into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
+        say_jp("hello 桜").into_iter().flat_map(|p| p.segments).map(|s| s.ipa).collect();
     assert_eq!(got, want);
 }
 
 #[test]
-fn an_empty_dictionary_leaves_kana_working() {
+fn an_empty_reader_leaves_kana_working() {
     // the dictionary loads late in the browser: kana reads the same before it lands, and the
     // kanji is simply what the notice reports
     reads("かな", "k a n a");
     assert!(say("日本").is_empty());
-    assert_eq!(unread_kanji("日本", &JapaneseDict::new()), ["日本"]);
+    assert_eq!(unread_kanji("日本", &JapaneseMorph::empty()), ["日本"]);
 }
 
 #[test]

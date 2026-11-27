@@ -14,7 +14,7 @@
 use super::english::{EnglishG2P, Phrase, js_is_space, phrase_break};
 use super::inventory::phoneme;
 use super::japanese::{Mora, can_geminate, consonant, is_kana, is_mark, nasal_before, resolve_furigana, word_morae};
-use super::japanese_kanji::JapaneseDict;
+use super::japanese_morph::JapaneseMorph;
 use super::mandarin::is_han;
 use super::{Segment, syllables::Lang};
 use super::turkish;
@@ -40,7 +40,7 @@ pub fn contains_kana(text: &str) -> bool {
 }
 
 /// Text → phrases of segments, read as English unless there is kana or kanji in it.
-pub fn phrases(text: &str, en: &EnglishG2P, jp: &JapaneseDict) -> Vec<Phrase> {
+pub fn phrases(text: &str, en: &EnglishG2P, jp: &JapaneseMorph) -> Vec<Phrase> {
     phrases_in(text, en, Lang::default(), jp)
 }
 
@@ -48,7 +48,7 @@ pub fn phrases(text: &str, en: &EnglishG2P, jp: &JapaneseDict) -> Vec<Phrase> {
 /// Latin-script language). Kana and kanji read as Japanese whichever `lang` is: kana is
 /// unambiguous, and there is no Mandarin speech for kanji to defer to — the dictionary reads it,
 /// and [`unread_kanji`] says what it couldn't.
-pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang, jp: &JapaneseDict) -> Vec<Phrase> {
+pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang, jp: &JapaneseMorph) -> Vec<Phrase> {
     // furigana pairs (漢字《かんじ》) become their readings before the script check, so 運命《さだめ》
     // reads as Japanese
     let text = &resolve_furigana(text);
@@ -64,14 +64,14 @@ pub fn phrases_in(text: &str, en: &EnglishG2P, lang: Lang, jp: &JapaneseDict) ->
 /// The kanji runs in `text` the dictionary has no reading for, in order — furigana pairs resolved
 /// first (a paired kanji is read by its kana), the same walk the reader does. What the page
 /// reports as not read.
-pub fn unread_kanji(text: &str, jp: &JapaneseDict) -> Vec<String> {
+pub fn unread_kanji(text: &str, jp: &JapaneseMorph) -> Vec<String> {
     let s = normalize(&resolve_furigana(text));
     let mut out = Vec::new();
     let mut i = 0;
     while i < s.len() {
         match word_run(&s, i) {
             Some(end) => {
-                out.extend(jp.unread(&s[i..end].iter().collect::<String>()));
+                out.extend(jp.read(&s[i..end].iter().collect::<String>()).1);
                 i = end;
             }
             None => i += 1,
@@ -391,12 +391,19 @@ impl Spoken {
 /// Japanese text (kana, kanji through the dictionary) → phrases of segments, each with an explicit
 /// duration. ASCII words go to the English reader; punctuation and line breaks end phrases
 /// (`phrase_break`). An unread kanji sounds nothing ([`unread_kanji`] reports it).
-fn kana_phrases(text: &str, en: &EnglishG2P, jp: &JapaneseDict) -> Vec<Phrase> {
+fn kana_phrases(text: &str, en: &EnglishG2P, jp: &JapaneseMorph) -> Vec<Phrase> {
     let mut out = Vec::new();
     let mut phrase = Spoken::default();
     for t in scan(&normalize(text)) {
         match t {
-            Tok::Kana(word) => phrase.chunk(&jp.reading(&word)),
+            Tok::Kana(word) => {
+                // kana reads as the singing table has it; only kanji needs the reader
+                if word.chars().any(is_han) {
+                    phrase.chunk(&jp.read(&word).0)
+                } else {
+                    phrase.chunk(&word)
+                }
+            }
             Tok::Ascii(run) => phrase.english(&run, en),
             Tok::Punct(p) => phrase.close(&p, &mut out),
             Tok::Hold => phrase.hold(),

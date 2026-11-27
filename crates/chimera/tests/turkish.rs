@@ -4,7 +4,7 @@ use chimera::anatomy::human::BodyMix;
 use chimera::phonetics::inventory::phoneme;
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, is_vowel, plan_phrases};
 use chimera::phonetics::sing::{SongOptions, SungNote, plan_song};
-use chimera::phonetics::japanese_kanji::JapaneseDict;
+use chimera::phonetics::japanese_morph::JapaneseMorph;
 use chimera::phonetics::mandarin::MandarinLexicon;
 use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 use chimera::phonetics::turkish::{lyrics_to_syllables, to_phrases, word};
@@ -242,7 +242,7 @@ fn held_notes_and_phrases_in_lyrics() {
 #[test]
 fn latin_script_is_turkish_only_when_chosen() {
     let no_dict = |_: &str, _: bool| Vec::<Segment>::new();
-    let text = |lang| lyrics_in("çok güzel", &no_dict, &MandarinLexicon::new(), &JapaneseDict::new(), lang, HanLang::default()).into_iter().map(|s| s.text).collect::<Vec<_>>();
+    let text = |lang| lyrics_in("çok güzel", &no_dict, &MandarinLexicon::new(), &JapaneseMorph::empty(), lang, HanLang::default()).into_iter().map(|s| s.text).collect::<Vec<_>>();
     assert_eq!(text(Lang::Tr), ["çok", "gü", "zel"]);
     // English claims only ASCII letters, as before: ç and ü are skipped
     assert!(text(Lang::En).iter().all(|t| t.is_ascii()));

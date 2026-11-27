@@ -16,7 +16,8 @@ use crate::anatomy::human::BodyMix;
 use super::english::js_is_space;
 use super::japanese;
 use super::japanese::Japanese;
-use super::japanese_kanji::{JapaneseDict, JapaneseKanji};
+use super::japanese_kanji::JapaneseKanji;
+use super::japanese_morph::JapaneseMorph;
 use super::korean::Korean;
 use super::mandarin::{Mandarin, MandarinLexicon, Pinyin};
 use super::russian::Russian;
@@ -325,11 +326,11 @@ pub fn lyrics_to_syllables(text: &str, g2p: &impl WordSource) -> Vec<Syllable> {
 
 /// Lyrics → sung syllables through every built-in front end: pinyin (only words with tones; before
 /// English, which shares its alphabet), English (`g2p`), Korean, Russian, Japanese (kana, and
-/// kanji through its dictionary), and Mandarin with its lexicon (empty: Han characters are
-/// skipped). The one list the app, the wasm engine and the CLI all read lyrics through, so a new
+/// kanji through its morphological reader), and Mandarin with its lexicon (empty: Han characters
+/// are skipped). The one list the app, the wasm engine and the CLI all read lyrics through, so a new
 /// front end can't be missing from one of them.
 pub fn lyrics_to_syllables_with(text: &str, g2p: &impl WordSource, zh: &MandarinLexicon) -> Vec<Syllable> {
-    lyrics_in(text, g2p, zh, &JapaneseDict::new(), Lang::En, HanLang::default())
+    lyrics_in(text, g2p, zh, &JapaneseMorph::empty(), Lang::En, HanLang::default())
 }
 
 /// The language Latin-script lyrics are in. The router tells languages apart by script, which
@@ -362,13 +363,13 @@ pub fn lyrics_in(
     text: &str,
     g2p: &impl WordSource,
     zh: &MandarinLexicon,
-    jp: &JapaneseDict,
+    jp: &JapaneseMorph,
     lang: Lang,
     han: HanLang,
 ) -> Vec<Syllable> {
     // furigana pairs (漢字《かんじ》) become their readings before any front end sees them
     let text = &japanese::resolve_furigana(text);
-    let jp = JapaneseKanji { dict: jp, han };
+    let jp = JapaneseKanji { morph: jp, han };
     // the kana front end after the kanji one is the safety net for a span the kanji one declined
     // (你好さくら: Mandarin reads 你好, and さくら — barred from the kanji front end — is still sung)
     match lang {

@@ -13,7 +13,7 @@ use chimera::phonetics::planner::{self, PhraseInput, PlanOptions};
 use chimera::phonetics::sing::{self, MelismaOptions, NoteOnOptions, SongOptions, SungNote};
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::mandarin::MandarinLexicon;
-use chimera::phonetics::japanese_kanji::JapaneseDict;
+use chimera::phonetics::japanese_morph::{JapaneseMorph, MorphParts};
 use chimera::phonetics::japanese_speech;
 use chimera::phonetics::syllables::{HanLang, Lang, lyrics_in};
 use chimera::phonetics::{Segment, Syllable, ipa, songs, vowel_data};
@@ -39,8 +39,9 @@ struct State {
     g2p: EnglishG2P,
     /// the Mandarin front end's lexicon (loaded once, when lyrics first need it)
     mandarin: MandarinLexicon,
-    /// the Japanese front end's kanji dictionary (loaded once, when lyrics first need it)
-    japanese: JapaneseDict,
+    /// the morphological reader's dictionary (lindera over IPADIC, assembled from the page's
+    /// uploads once the words first have kanji)
+    japanese: JapaneseMorph,
 }
 
 thread_local! {
@@ -144,8 +145,28 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
             st.mandarin.load(&arg::<String>(req, "text")?);
             Ok(json!(true))
         }
-        "jaLoad" => {
-            st.japanese.load(&arg::<String>(req, "text")?);
+        // the morphological reader's dictionary, uploaded in parts through this module's own
+        // memory (the fetch wrote them there): one call names every part's offset in the upload
+        "jaMorphLoad" => {
+            let ptr = arg::<u32>(req, "ptr")? as usize;
+            let total = arg::<u32>(req, "len")? as usize;
+            let bytes: &[u8] = unsafe { std::slice::from_raw_parts(ptr as *const u8, total) };
+            let parts_json = arg::<Vec<Value>>(req, "parts")?;
+            let mut parts = MorphParts::default();
+            for p in &parts_json {
+                let name = p
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| "a part has no name".to_string())?;
+                let offset = p.get("offset").and_then(|v| v.as_u64()).ok_or_else(|| format!("{name}: no offset"))? as usize;
+                let len = p.get("len").and_then(|v| v.as_u64()).ok_or_else(|| format!("{name}: no len"))? as usize;
+                let end = offset.checked_add(len).ok_or_else(|| format!("{name}: part overruns the upload"))?;
+                if end > total {
+                    return Err(format!("{name}: part overruns the upload ({end} > {total})"));
+                }
+                parts.set(name, bytes[offset..end].to_vec()).map_err(|e| format!("{name}: {e}"))?;
+            }
+            st.japanese = JapaneseMorph::from_parts(parts).map_err(|e| format!("the dictionary: {e}"))?;
             Ok(json!(true))
         }
         // every built-in front end: pinyin, English or Turkish (`lang`, the language of

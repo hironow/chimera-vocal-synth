@@ -49,6 +49,17 @@ export function chimeraModule(): WebAssembly.Module {
   return module;
 }
 
+/** Copy bytes into the engine's own memory for a handler to read by pointer (a dictionary's
+ *  components cross this way: megabytes must not cross the JSON interface as base64). Free the
+ *  upload when the call that names it has returned. */
+export function uploadBytes(bytes: Uint8Array): { ptr: number; len: number; free(): void } {
+  const e = x();
+  const len = bytes.length || 1;
+  const ptr = e.chimera_alloc(len);
+  if (bytes.length) new Uint8Array(e.memory.buffer, ptr, bytes.length).set(bytes);
+  return { ptr, len: bytes.length, free: () => e.chimera_free(ptr, len) };
+}
+
 function x(): ChimeraExports {
   if (!exports) throw new Error("engine not loaded (await initChimera())");
   return exports;

@@ -28,7 +28,7 @@ use super::durations::inherent_ms;
 use super::english::{Phrase, is_phrase_punct, split_keeping};
 use super::inventory::phoneme;
 use super::mandarin::MandarinLexicon;
-use super::japanese_kanji::JapaneseDict;
+use super::japanese_morph::JapaneseMorph;
 use super::syllables::{FrontEnd, HanLang, Lang, lyrics_in};
 use crate::anatomy::human::BodyMix;
 use super::{Intonation, Segment, Syllable};
@@ -467,7 +467,7 @@ pub fn lyrics_to_syllables(text: &str) -> Vec<Syllable> {
         text,
         &|_: &str, _: bool| Vec::<Segment>::new(),
         &MandarinLexicon::new(),
-        &JapaneseDict::new(),
+        &JapaneseMorph::empty(),
         Lang::Tr,
         HanLang::default(),
     )

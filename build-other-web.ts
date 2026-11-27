@@ -3,14 +3,15 @@
  * Export the embedding example as a handover (private/other-web/dist/ + zip) in one command:
  * `bun build-other-web.ts`
  *
- * Steps: rebuild the engine wasm, sync the two dictionaries (with their licence files) the
- * example fetches, vite-build the example, smoke the built page, zip the result.
+ * Steps: rebuild the engine wasm, sync the dictionaries (with their licence files) the example
+ * fetches, vite-build the example, smoke the built page, zip the result.
  *
  * The trap this exists for: dist/ is only as fresh as its inputs — a stale src/wasm/chimera.wasm
  * or a drifted public/data dictionary would ship silently. So the script rebuilds and re-syncs
  * both before the build, and the smoke runs against the built page, not the dev server.
  */
 import { $ } from "bun";
+import fs from "node:fs";
 
 const root = import.meta.dir;
 const ex = `${root}/private/other-web`;
@@ -27,11 +28,12 @@ console.log("1/5 engine wasm");
 await $`bun run wasm`.cwd(root).quiet();
 
 console.log("2/5 dictionaries the example fetches (with their licence files)");
-await $`mkdir -p ${ex}/public/data`.quiet();
-for (const f of ["cmudict.txt.gz", "CMUDICT-LICENSE.txt", "japanese.txt.gz", "JMDICT-LICENSE.txt"]) {
+await $`mkdir -p ${ex}/public/data/lindera-ipadic`.quiet();
+for (const f of ["cmudict.txt.gz", "CMUDICT-LICENSE.txt", ...fs.readdirSync("public/data/lindera-ipadic").map((n) => `lindera-ipadic/${n}`)]) {
   if (!(await Bun.file(`${root}/public/data/${f}`).exists())) fail(`public/data/${f} is missing (run tools/build-*.ts)`);
-  await $`cp ${root}/public/data/${f} ${ex}/public/data/`.quiet();
+  await $`cp ${root}/public/data/${f} ${ex}/public/data/${f}`.quiet();
 }
+await $`rm -f ${ex}/public/data/japanese.txt.gz ${ex}/public/data/JMDICT-LICENSE.txt`.quiet();
 
 console.log("3/5 vite build");
 await $`bunx vite build --config private/other-web/vite.config.ts`.cwd(root).quiet();

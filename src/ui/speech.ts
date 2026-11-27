@@ -5,7 +5,7 @@
 import { create } from "zustand";
 import { inPlugin } from "../audio/pluginBridge.ts";
 import type { BodyMix } from "../wasm/types.ts";
-import { EnglishG2P, JapaneseDict, japaneseUnread, MandarinLexicon, hasHan, turkishPhrases, type Lang, type Phrase } from "../wasm/engine.ts";
+import { EnglishG2P, JapaneseMorph, japaneseUnread, MandarinLexicon, hasHan, turkishPhrases, type Lang, type Phrase } from "../wasm/engine.ts";
 import { tokenizeIpa } from "../wasm/engine.ts";
 import { planPhrases, type Plan, type Segment } from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
@@ -18,7 +18,7 @@ export const g2p = new EnglishG2P();
 export const zh = new MandarinLexicon();
 /** the Japanese front end's kanji dictionary, loaded when the words first have Han characters
  *  (speech reads them through it; there is no Mandarin speech to defer to) */
-export const jp = new JapaneseDict();
+export const jp = new JapaneseMorph();
 
 interface SpeechState {
   text: string;

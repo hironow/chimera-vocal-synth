@@ -4,7 +4,7 @@
  * after `initChimera()` has resolved (main.tsx does this before loading any UI module): the
  * constants below are read from the engine when this module loads.
  */
-import { call } from "./chimera.ts";
+import { call, uploadBytes } from "./chimera.ts";
 import { CREATURE_VISUALS } from "../ui/creatureVisuals.ts";
 import type {
   ArticKey, ArticSpec, BeatPreset, BodyMix, BeatSound, BeatStep, CreatureDef, CreatureTelemetry, DemoSong, Gesture, HumanArtic, HumanBody,
@@ -153,8 +153,34 @@ export class MandarinLexicon {
   }
 }
 
-/** The Japanese front end's kanji dictionary (word readings), fetched once when needed. */
-export class JapaneseDict {
+/**
+ * The morphological reader's dictionary (lindera over IPADIC, `public/data/lindera-ipadic/`),
+ * fetched once when the words first have kanji: the nine components arrive gzipped, are decoded
+ * (DecompressionStream), written into the engine's own memory, and assembled there — bytes this
+ * size must not cross the JSON interface as base64.
+ */
+const MORPH_PARTS = [
+  "metadata.json",
+  "dict.trie",
+  "dict.valsidx",
+  "dict.vals",
+  "dict.wordsidx",
+  "dict.words",
+  "matrix.mtx",
+  "char_def.bin",
+  "unk.bin",
+] as const;
+
+async function gunzip(bytes: ArrayBuffer): Promise<Uint8Array> {
+  const out = new Uint8Array(bytes);
+  // a server may already have decoded the gzip (Content-Encoding: gzip): its bytes then start
+  // with the payload, not the magic
+  if (!(out[0] === 0x1f && out[1] === 0x8b)) return out;
+  const stream = new Blob([out]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export class JapaneseMorph {
   private loading: Promise<void> | null = null;
   private isLoaded = false;
 
@@ -162,16 +188,38 @@ export class JapaneseDict {
     return this.isLoaded;
   }
 
-  load(url = "/data/japanese.txt.gz"): Promise<void> {
+  load(dir = "/data/lindera-ipadic"): Promise<void> {
     if (this.isLoaded) return Promise.resolve();
     if (this.loading) return this.loading;
-    this.loading = fetchGzText(url).then(
-      (text) => {
-        call("jaLoad", { text });
-        this.isLoaded = true;
-      },
+    this.loading = (async () => {
+      const gzipped = await Promise.all(MORPH_PARTS.map((n) => fetch(`${dir}/${n}.gz`).then((r) => {
+        if (!r.ok) throw new Error(`${dir}/${n}.gz: HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })));
+      const parts = await Promise.all(gzipped.map(gunzip));
+      // one upload: the parts concatenated, their offsets named in the call
+      let total = 0;
+      const spans = parts.map((p, i) => {
+        const span = { name: MORPH_PARTS[i], offset: total, len: p.length };
+        total += p.length;
+        return span;
+      });
+      const concat = new Uint8Array(total);
+      let at = 0;
+      for (const p of parts) {
+        concat.set(p, at);
+        at += p.length;
+      }
+      const upload = uploadBytes(concat);
+      try {
+        call("jaMorphLoad", { ptr: upload.ptr, len: upload.len, parts: spans });
+      } finally {
+        upload.free();
+      }
+      this.isLoaded = true;
+    })().catch(
       (e) => {
-        this.loading = null;
+        this.loading = null; // a failed load may be retried
         throw e;
       },
     );

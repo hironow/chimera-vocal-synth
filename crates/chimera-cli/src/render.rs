@@ -14,7 +14,7 @@ use chimera::math::{js_max, js_min, js_round, log10};
 use chimera::phonetics::beatbox::{BEAT_PRESETS, BEAT_SOUNDS, BeatStep, beat_ready, parse_beat};
 use chimera::phonetics::english::{EnglishG2P, Phrase};
 use chimera::phonetics::japanese::is_kana;
-use chimera::phonetics::japanese_kanji::JapaneseDict;
+use chimera::phonetics::japanese_morph::{JapaneseMorph, MorphParts};
 use chimera::phonetics::japanese_speech;
 use chimera::phonetics::ipa::{skipped_ipa, tokenize_ipa};
 use chimera::phonetics::planner::{
@@ -63,16 +63,36 @@ pub fn zh() -> Result<MandarinLexicon, String> {
     Ok(l)
 }
 
-/// The Japanese front end's kanji dictionary (public/data/japanese.txt.gz, from
-/// tools/build-japanese.ts).
-pub fn japanese() -> Result<JapaneseDict, String> {
-    let path = repo_path("public/data/japanese.txt.gz");
-    let gz = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
-    let mut text = String::new();
-    flate2::read::GzDecoder::new(&gz[..]).read_to_string(&mut text).map_err(|e| format!("{path}: {e}"))?;
-    let mut d = JapaneseDict::new();
-    d.load(&text);
-    Ok(d)
+/// The morphological reader's dictionary (public/data/lindera-ipadic/, the nine components of
+/// lindera's built IPADIC, each gzipped — built by tools/build-lindera.ts from the pinned
+/// release).
+pub fn japanese() -> Result<JapaneseMorph, String> {
+    let dir = repo_path("public/data/lindera-ipadic");
+    let mut parts = MorphParts::default();
+    for name in [
+        "metadata.json",
+        "dict.trie",
+        "dict.valsidx",
+        "dict.vals",
+        "dict.wordsidx",
+        "dict.words",
+        "matrix.mtx",
+        "char_def.bin",
+        "unk.bin",
+    ] {
+        let path = format!("{dir}/{name}.gz");
+        let gz = std::fs::read(&path).map_err(|_| {
+            format!(
+                "{path}: the morphological dictionary is missing — run `bun tools/build-lindera.ts` (it fetches the pinned lindera-ipadic release)"
+            )
+        })?;
+        let mut text = Vec::new();
+        flate2::read::GzDecoder::new(&gz[..])
+            .read_to_end(&mut text)
+            .map_err(|e| format!("{path}: {e}"))?;
+        parts.set(name, text).map_err(|e| format!("{path}: {e}"))?;
+    }
+    JapaneseMorph::from_parts(parts)
 }
 
 /// Lyrics → syllables through every built-in front end, Latin script read as `lang` and Han
@@ -80,7 +100,7 @@ pub fn japanese() -> Result<JapaneseDict, String> {
 pub fn sung_lyrics(text: &str, lang: Lang, han: HanLang) -> Result<Vec<Syllable>, String> {
     let g = g2p()?;
     let lex = if text.chars().any(is_han) { zh()? } else { MandarinLexicon::new() };
-    let jp = if text.chars().any(is_han) || text.chars().any(is_kana) { japanese()? } else { JapaneseDict::new() };
+    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseMorph::empty() };
     Ok(lyrics_in(text, &g, &lex, &jp, lang, han))
 }
 
@@ -215,7 +235,7 @@ pub fn text_f0(body_name: &str) -> f64 {
 pub fn say(g: &EnglishG2P, text: &str, body_name: &str) -> Result<Spoken, String> {
     // text → phrases: kana and kanji read as Japanese (phonetics::japanese_speech, the kanji
     // through its dictionary), anything else as English; the dictionary only when needed
-    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseDict::new() };
+    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseMorph::empty() };
     say_phrases(&japanese_speech::phrases(text, g, &jp), body_name)
 }
 
@@ -291,7 +311,7 @@ pub fn turkish(ctx: &Ctx, a: &[String]) -> Result<(), String> {
     let text = arg(a, 1, "Merhaba, nasılsın?");
     let body_name = arg(a, 2, "male");
     // kana and kanji in Turkish text read as Japanese (the entry checks the script first)
-    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseDict::new() };
+    let jp = if text.chars().any(is_han) { japanese()? } else { JapaneseMorph::empty() };
     let s = say_phrases(&japanese_speech::phrases_in(text, &g2p()?, Lang::Tr, &jp), body_name)?;
     println!("{}", s.shown);
     let file = wav_name(name);
